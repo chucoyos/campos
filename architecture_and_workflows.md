@@ -100,7 +100,17 @@ La mercancía se registra en un manifiesto asociado a un cliente. Si procede de 
 
 El catálogo inicial de embalajes distingue unidades individuales (pallet y rollo) de cantidades agrupadas (caja). Cada pallet y rollo se captura individualmente y requiere su peso; el QR interno es opcional para ambos. El identificador de origen es opcional y aplica a cualquier embalaje. Las cajas se registran en líneas agrupadas por descripción y cantidad, sin peso por unidad.
 
-Los registros pueden capturarse manualmente o importarse desde Excel de forma transaccional. Al confirmar la captura, sus líneas quedan bloqueadas para edición. El ciclo `draft → confirmed` se gestiona con AASM; un administrador puede reabrir la captura mientras no tenga historial de reservas o despacho. Cada confirmación y reapertura se registra en `cargo_manifest_events` (usuario, fecha, estado origen y destino, inmutable) y el historial solo lo ve el administrador. Los cambios de líneas no se auditan. La recepción verificada sigue pendiente.
+Los registros pueden capturarse manualmente o importarse desde Excel de forma transaccional. Al confirmar la captura, sus líneas quedan bloqueadas para edición. El ciclo `draft → confirmed` se gestiona con AASM; un administrador puede reabrir la captura mientras no tenga historial de reservas, despacho o una recepción de carga general. Cada confirmación y reapertura se registra en `cargo_manifest_events` (usuario, fecha, estado origen y destino, inmutable) y el historial solo lo ve el administrador.
+
+### Ingreso de carga general
+
+Cada captura confirmada de carga general corresponde a un camión. El cliente titular o administración emite un pase con operador, placas y tipo de unidad; el número económico es opcional. El PDF contiene un QR para Garita y tiene vigencia de 48 horas hasta el ingreso; después no vence por tiempo. Antes del ingreso se puede cancelar o reemplazar un pase vencido. Garita confirma la entrada y puede adjuntar fotos opcionales; entonces la recepción aparece en una cola independiente de Montacargas, sin generar una tarea de Grúa ni requerir contenedor.
+
+Montacargas ubica las partidas y puede reportar diferencias en las pendientes. La partida observada queda bloqueada, sin impedir la ubicación de las demás. Administración puede ajustar, agregar o retirar partidas pendientes; los cambios conservan usuario, fecha y valores anteriores y nuevos. Las partidas ya ubicadas no se modifican. Tras confirmar los ajustes y ubicar todas las partidas, administración confirma la recepción; solo entonces la mercancía se ofrece o acepta para reservas de despacho. La ubicación física pendiente de confirmación permanece visible en bodega, identificada como tal.
+
+Garita escanea de nuevo el mismo pase para registrar y confirmar la salida, disponible únicamente después de la confirmación administrativa y sin diferencias pendientes. Puede adjuntar fotos opcionales de salida. La mercancía puede reservarse y despacharse antes de la salida del camión de ingreso. Las fotos y los eventos quedan disponibles para consulta autorizada; el historial administrativo incluye emisión, cancelación, vencimiento, ingreso, diferencias, ajustes, confirmación y salida.
+
+Para compatibilidad, la migración conserva el flujo anterior en capturas que ya tenían partidas con estado distinto de `captured`, ubicación, movimientos o asignaciones de despacho, y en capturas de contenedor. Las capturas generales existentes sin ese historial, y las nuevas, requieren el ingreso mediante pase.
 
 ### Ubicaciones en bodega
 

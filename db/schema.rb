@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_195651) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -222,6 +222,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_195651) do
     t.datetime "confirmed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "general_receipt_required", default: true, null: false
     t.index ["client_id"], name: "index_cargo_manifests_on_client_id"
     t.index ["container_id"], name: "index_cargo_manifests_on_container_id", unique: true, where: "(container_id IS NOT NULL)"
     t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'confirmed'::character varying::text])", name: "cargo_manifests_status_valid"
@@ -329,6 +330,73 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_195651) do
     t.index ["created_by_id"], name: "index_deconsolidations_on_created_by_id"
     t.index ["status"], name: "index_deconsolidations_on_status"
     t.check_constraint "status::text = ANY (ARRAY['apertura'::character varying::text, 'desconsolidando'::character varying::text, 'vacio'::character varying::text, 'vaciado'::character varying::text])", name: "deconsolidations_status_valid"
+  end
+
+  create_table "general_cargo_receipt_discrepancies", force: :cascade do |t|
+    t.bigint "general_cargo_receipt_id", null: false
+    t.bigint "cargo_item_id"
+    t.bigint "reported_by_id", null: false
+    t.bigint "resolved_by_id"
+    t.text "reason", null: false
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cargo_item_id"], name: "index_general_cargo_receipt_discrepancies_on_cargo_item_id"
+    t.index ["cargo_item_id"], name: "index_general_receipt_open_discrepancy", unique: true, where: "(resolved_at IS NULL)"
+    t.index ["general_cargo_receipt_id"], name: "index_general_receipt_discrepancies_on_receipt"
+    t.index ["reported_by_id"], name: "index_general_cargo_receipt_discrepancies_on_reported_by_id"
+    t.index ["resolved_by_id"], name: "index_general_cargo_receipt_discrepancies_on_resolved_by_id"
+  end
+
+  create_table "general_cargo_receipt_events", force: :cascade do |t|
+    t.bigint "general_cargo_receipt_id", null: false
+    t.bigint "general_cargo_receipt_pass_id"
+    t.bigint "user_id", null: false
+    t.string "event", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["general_cargo_receipt_id"], name: "index_general_receipt_events_on_receipt"
+    t.index ["general_cargo_receipt_pass_id"], name: "index_general_receipt_events_on_pass"
+    t.index ["user_id"], name: "index_general_cargo_receipt_events_on_user_id"
+  end
+
+  create_table "general_cargo_receipt_passes", force: :cascade do |t|
+    t.bigint "general_cargo_receipt_id", null: false
+    t.bigint "requested_by_id", null: false
+    t.string "token", null: false
+    t.string "status", default: "active", null: false
+    t.string "operator_name", null: false
+    t.string "plate", null: false
+    t.string "economic_number"
+    t.string "unit_type", null: false
+    t.datetime "issued_at", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "entered_at"
+    t.datetime "exit_scanned_at"
+    t.datetime "completed_at"
+    t.datetime "cancelled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["general_cargo_receipt_id"], name: "index_general_receipt_passes_on_active_receipt", unique: true, where: "((status)::text = 'active'::text)"
+    t.index ["general_cargo_receipt_id"], name: "index_general_receipt_passes_on_receipt"
+    t.index ["requested_by_id"], name: "index_general_cargo_receipt_passes_on_requested_by_id"
+    t.index ["status", "expires_at"], name: "index_general_receipt_passes_on_status_and_expiry"
+    t.index ["token"], name: "index_general_cargo_receipt_passes_on_token", unique: true
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying, 'completed'::character varying, 'cancelled'::character varying, 'expired'::character varying]::text[])", name: "general_cargo_receipt_passes_status_valid"
+    t.check_constraint "unit_type::text = ANY (ARRAY['sencillo'::character varying, 'full'::character varying]::text[])", name: "general_cargo_receipt_passes_unit_type_valid"
+  end
+
+  create_table "general_cargo_receipts", force: :cascade do |t|
+    t.bigint "cargo_manifest_id", null: false
+    t.string "status", default: "pending", null: false
+    t.boolean "adjustment_pending", default: false, null: false
+    t.datetime "confirmed_at"
+    t.bigint "confirmed_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cargo_manifest_id"], name: "index_general_cargo_receipts_on_cargo_manifest_id", unique: true
+    t.index ["confirmed_by_id"], name: "index_general_cargo_receipts_on_confirmed_by_id"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'in_yard'::character varying, 'confirmed'::character varying, 'completed'::character varying]::text[])", name: "general_cargo_receipts_status_valid"
   end
 
   create_table "master_bls", force: :cascade do |t|
@@ -619,6 +687,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_195651) do
   add_foreign_key "containers", "yard_slots", column: "current_yard_slot_id"
   add_foreign_key "deconsolidations", "containers"
   add_foreign_key "deconsolidations", "users", column: "created_by_id"
+  add_foreign_key "general_cargo_receipt_discrepancies", "cargo_items", on_delete: :nullify
+  add_foreign_key "general_cargo_receipt_discrepancies", "general_cargo_receipts"
+  add_foreign_key "general_cargo_receipt_discrepancies", "users", column: "reported_by_id"
+  add_foreign_key "general_cargo_receipt_discrepancies", "users", column: "resolved_by_id"
+  add_foreign_key "general_cargo_receipt_events", "general_cargo_receipt_passes"
+  add_foreign_key "general_cargo_receipt_events", "general_cargo_receipts"
+  add_foreign_key "general_cargo_receipt_events", "users"
+  add_foreign_key "general_cargo_receipt_passes", "general_cargo_receipts"
+  add_foreign_key "general_cargo_receipt_passes", "users", column: "requested_by_id"
+  add_foreign_key "general_cargo_receipts", "cargo_manifests"
+  add_foreign_key "general_cargo_receipts", "users", column: "confirmed_by_id"
   add_foreign_key "master_bls", "clients"
   add_foreign_key "movement_pass_vehicles", "carriers"
   add_foreign_key "movement_pass_vehicles", "movement_passes", on_delete: :cascade

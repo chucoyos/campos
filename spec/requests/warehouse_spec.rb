@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Warehouse", type: :request do
   let!(:slot) { create(:warehouse_slot, number: 3) }
   let(:item) do
-    create(:cargo_item, description: "Rollo ubicable").tap do |line|
+    create(:cargo_item, cargo_manifest: create(:cargo_manifest, :legacy_general), description: "Rollo ubicable").tap do |line|
       line.cargo_manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
     end
   end
@@ -25,11 +25,11 @@ RSpec.describe "Warehouse", type: :request do
     it "shows a slot with stored lines and lines located elsewhere" do
       other_slot = create(:warehouse_slot, number: 4)
       item.store_at!(other_slot, "A", nil)
-      second = create(:cargo_item, description: "Rollo otro").tap do |line|
+      second = create(:cargo_item, cargo_manifest: create(:cargo_manifest, :legacy_general), description: "Rollo otro").tap do |line|
         line.cargo_manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
         line.store_at!(other_slot, "B", nil)
       end
-      here = create(:cargo_item, description: "Rollo aquí").tap do |line|
+      here = create(:cargo_item, cargo_manifest: create(:cargo_manifest, :legacy_general), description: "Rollo aquí").tap do |line|
         line.cargo_manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
         line.store_at!(slot, "B", nil)
       end
@@ -44,7 +44,7 @@ RSpec.describe "Warehouse", type: :request do
       operator = create(:user, :montacargas)
       packaging = create(:cargo_packaging, :box)
       client = create(:client, container_color: "#16a34a")
-      manifest = create(:cargo_manifest, client: client)
+      manifest = create(:cargo_manifest, :legacy_general, client: client)
       line = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: 10, weight_kg: nil,
         description: "Cajas para despacho")
       manifest.confirm_by!(admin)
@@ -174,7 +174,7 @@ end
 RSpec.describe "Stored item location", type: :request do
   it "shows the location in the manifest detail" do
     slot = create(:warehouse_slot, number: 5)
-    item = create(:cargo_item)
+    item = create(:cargo_item, cargo_manifest: create(:cargo_manifest, :legacy_general))
     item.cargo_manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
     item.reload.store_at!(slot, "C", create(:user, :montacargas))
     sign_in create(:user, :admin)

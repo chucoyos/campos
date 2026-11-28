@@ -5,7 +5,7 @@ class CargoManifestPolicy < ApplicationPolicy
   def update? = record.draft? && (manager? || (owner? && client_may_manage?))
   def destroy? = record.draft? && (user&.admin? || (owner? && client_may_manage?))
   def confirm? = record.draft? && (manager? || (owner? && client_may_manage?))
-  def reopen? = record.confirmed? && user&.admin?
+  def reopen? = record.confirmed? && user&.admin? && !record.general_cargo_receipt
   def history? = user&.admin?
   def template? = show?
   def import? = update?

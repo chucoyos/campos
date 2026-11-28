@@ -117,7 +117,7 @@ class CargoDispatchRequestsController < ApplicationController
       "SUM(CASE WHEN status = 'confirmed' THEN loaded_quantity ELSE 0 END) AS loaded"
     )
     available = "cargo_items.quantity - COALESCE(dispatch_totals.reserved, 0) - COALESCE(dispatch_totals.loaded, 0)"
-    @availability = CargoItem.joins(:cargo_packaging, :cargo_manifest)
+    @availability = CargoItem.available_for_dispatch.joins(:cargo_packaging)
       .left_joins(cargo_manifest: { container: :master_bl })
       .joins("LEFT JOIN (#{totals.to_sql}) dispatch_totals ON dispatch_totals.cargo_item_id = cargo_items.id")
       .where(status: "stored", cargo_manifests: { client_id: client_id, status: "confirmed" })

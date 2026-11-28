@@ -26,7 +26,7 @@ class CargoDispatchTripsController < ApplicationController
       @instructions = instructions.includes(:preferred_containers).order(:id)
       @instructions = @instructions.includes(:container) if instructions.where.not(container_id: nil).exists?
       @instructions = @instructions.includes(:cargo_packaging) if instructions.where(criterion: "quantity").exists?
-      items = CargoItem.joins(:cargo_manifest).where(status: "stored",
+      items = CargoItem.available_for_dispatch.where(status: "stored",
         cargo_manifests: { client_id: @trip.cargo_dispatch_request.client_id, status: "confirmed" })
       @items = if @trip.origin_type == "mbl"
         items.where.not(cargo_manifests: { container_id: nil }).order(:id).to_a

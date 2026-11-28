@@ -10,7 +10,7 @@ RSpec.describe CargoDispatchReservationService do
   end
   let(:trip) { request.trips.create!(origin_type: "general", created_by: user) }
   let(:item) do
-    manifest = create(:cargo_manifest, client: client)
+    manifest = create(:cargo_manifest, :legacy_general, client: client)
     line = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: 10, weight_kg: nil)
     manifest.confirm_by!(user)
     line.store_at!(create(:warehouse_slot), "A", user)
@@ -34,7 +34,7 @@ RSpec.describe CargoDispatchReservationService do
   it "limits reservations across trips to the requested quantity" do
     reserve(trip, instruction, item, 6)
     other_trip = request.trips.create!(origin_type: "general", created_by: user)
-    other_manifest = create(:cargo_manifest, client: client)
+    other_manifest = create(:cargo_manifest, :legacy_general, client: client)
     other_item = create(:cargo_item, cargo_manifest: other_manifest, cargo_packaging: packaging, quantity: 10, weight_kg: nil)
     other_manifest.confirm_by!(user)
     other_item.store_at!(create(:warehouse_slot, warehouse_bay: create(:warehouse_bay, number: 2)), "A", user)
@@ -99,7 +99,7 @@ RSpec.describe CargoDispatchReservationService do
   end
 
   it "rolls back all reservations if any selection belongs to another client" do
-    other_manifest = create(:cargo_manifest)
+    other_manifest = create(:cargo_manifest, :legacy_general)
     other_item = create(:cargo_item, cargo_manifest: other_manifest, cargo_packaging: packaging, quantity: 2, weight_kg: nil)
     other_manifest.confirm_by!(user)
     other_item.store_at!(create(:warehouse_slot), "A", user)

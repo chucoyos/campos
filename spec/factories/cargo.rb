@@ -24,6 +24,10 @@ FactoryBot.define do
   factory :cargo_manifest do
     client
 
+    trait :legacy_general do
+      general_receipt_required { false }
+    end
+
     trait :with_container do
       after(:build) do |manifest|
         master_bl = build(:master_bl, client: manifest.client)

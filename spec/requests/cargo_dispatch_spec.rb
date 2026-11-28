@@ -8,7 +8,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
   let(:operator) { create(:user, :montacargas) }
   let(:packaging) { create(:cargo_packaging, :box) }
   let(:item) do
-    manifest = create(:cargo_manifest, client: client)
+    manifest = create(:cargo_manifest, :legacy_general, client: client)
     line = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: 10, weight_kg: nil)
     manifest.confirm_by!(admin)
     line.store_at!(create(:warehouse_slot), "A", admin)

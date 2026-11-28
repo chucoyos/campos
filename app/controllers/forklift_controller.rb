@@ -2,6 +2,8 @@ class ForkliftController < ApplicationController
   before_action { authorize :forklift, action_name == "index" ? :index? : :"#{action_name}?" }
 
   def index
+    @general_receipts = GeneralCargoReceipt.in_yard.includes(:cargo_manifest, :passes, :discrepancies,
+      cargo_manifest: [ :client, { cargo_items: :cargo_packaging } ]).order(:id)
     @dispatch_trips = CargoDispatchTrip.where(status: "in_yard").includes(:carrier, :passes,
       allocations: { cargo_item: [ :cargo_packaging, :warehouse_slot ] }).order(:id)
     @item = movable_items.find_by(id: params[:item_id]) if params[:item_id].present?

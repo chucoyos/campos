@@ -11,6 +11,7 @@ class GateController < ApplicationController
       return render :index, status: :unprocessable_content
     end
     return redirect_to cargo_gate_pass_path(@token) if @token.start_with?("cargo_")
+    return redirect_to general_receipt_gate_pass_path(@token) if @token.start_with?("receipt_")
 
     @pass = MovementPass.find_by(token: @token)
     unless @pass

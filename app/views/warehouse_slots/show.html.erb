@@ -21,6 +21,9 @@
                 <p class="font-medium text-slate-900"><%= item.description %></p>
                 <p class="text-slate-600"><%= item.cargo_packaging.name %> · <%= item.cargo_manifest.container&.number || t("cargo_manifests.show.general_cargo") %></p>
                 <p class="text-slate-600"><%= t(".physical_quantity", count: item.physical_quantity) %></p>
+                <% if @pending_receipt_manifest_ids.include?(item.cargo_manifest_id) %>
+                  <p class="font-medium text-amber-800"><%= t("general_receipts.awaiting_confirmation") %></p>
+                <% end %>
               </li>
             <% end %>
           </ul>

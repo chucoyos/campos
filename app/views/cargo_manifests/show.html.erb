@@ -38,6 +38,17 @@
 
   <%= render "cargo_manifests/items", manifest: @cargo_manifest, items: @cargo_items, new_item: @new_cargo_item, packagings: @active_packagings %>
 
+  <% if @cargo_manifest.requires_general_receipt? && @cargo_manifest.confirmed? %>
+    <section class="mt-6 space-y-4 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
+      <h2 class="flex items-center gap-2 text-lg font-bold"><%= material_icon "local_shipping" %> <%= t("general_receipts.title") %></h2>
+      <% if @cargo_manifest.general_cargo_receipt %>
+        <%= link_to t("general_receipts.title"), general_cargo_receipt_path(@cargo_manifest.general_cargo_receipt), class: "inline-flex min-h-12 items-center rounded-full bg-indigo-50 px-5 text-indigo-700" %>
+      <% elsif policy(GeneralCargoReceipt.new(cargo_manifest: @cargo_manifest)).issue? %>
+        <%= render "general_cargo_receipts/pass_form", url: create_general_cargo_receipt_path(@cargo_manifest) %>
+      <% end %>
+    </section>
+  <% end %>
+
   <% if @events.present? %>
     <details class="group mt-6 rounded-3xl border border-slate-100 bg-white shadow-sm">
       <summary class="flex min-h-12 cursor-pointer list-none items-center gap-2 p-6 text-lg font-bold text-slate-900 sm:px-8 [&::-webkit-details-marker]:hidden">

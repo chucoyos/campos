@@ -1,0 +1,16 @@
+<%= form_with url: url, scope: :general_cargo_receipt_pass, class: "grid gap-3 sm:grid-cols-2" do |f| %>
+  <p class="text-sm text-slate-600 sm:col-span-2"><%= t("general_receipts.pass_hint") %></p>
+  <% %i[operator_name plate economic_number].each do |attribute| %>
+    <div>
+      <%= f.label attribute, MovementPassVehicle.human_attribute_name(attribute), class: "block text-sm font-medium" %>
+      <%= f.text_field attribute, required: attribute != :economic_number, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+    </div>
+  <% end %>
+  <div>
+    <%= f.label :unit_type, MovementPassVehicle.human_attribute_name(:unit_type), class: "block text-sm font-medium" %>
+    <%= f.select :unit_type, MovementPassVehicle::UNIT_TYPES.map { |value| [ t("movement_passes.unit_types.#{value}"), value ] }, {}, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+  </div>
+  <%= f.button class: "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-indigo-700 px-5 text-white sm:col-span-2" do %>
+    <%= material_icon "qr_code_2" %> <%= t("general_receipts.issue") %>
+  <% end %>
+<% end %>

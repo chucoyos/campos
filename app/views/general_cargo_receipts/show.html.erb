@@ -1,0 +1,91 @@
+<%= turbo_stream_from GeneralCargoReceipt::STREAM %>
+<div class="mx-auto w-full max-w-4xl space-y-5">
+  <section class="space-y-3 rounded-3xl bg-white p-6 shadow-sm">
+    <h1 class="flex items-center gap-2 text-2xl font-bold"><%= material_icon "inventory_2" %> <%= t("general_receipts.title") %></h1>
+    <p><%= t("general_receipts.number", number: @receipt.id) %> · <%= @receipt.cargo_manifest.client.name %></p>
+    <p class="font-semibold text-indigo-700"><%= t("general_receipts.statuses.#{@receipt.status}") %></p>
+    <%= link_to t("cargo_manifests.index.title"), cargo_manifest_path(@receipt.cargo_manifest), class: "inline-flex min-h-12 items-center text-indigo-700" %>
+    <% @receipt.passes.order(:id).each do |pass| %>
+      <%= link_to "#{t('general_receipts.pass_title')} ##{pass.id} · #{t("general_receipts.statuses.#{pass.status}")}", general_cargo_receipt_pass_path(pass), class: "block text-indigo-700" %>
+    <% end %>
+    <% if @receipt.pending? && @receipt.passes.where(status: "active").none?(&:usable?) && policy(@receipt).issue? %>
+      <%= render "general_cargo_receipts/pass_form", url: issue_pass_general_cargo_receipt_path(@receipt) %>
+    <% end %>
+  </section>
+  <% %w[entry exit].each do |stage| %>
+    <% photos = @receipt.public_send("#{stage}_photos_attachments").includes(:blob) %>
+    <% if photos.any? %>
+      <section class="space-y-3 rounded-3xl bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-bold"><%= t("general_receipts.photos_#{stage}") %></h2>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <% photos.each do |photo| %>
+            <%= link_to photo_general_cargo_receipt_path(@receipt, photo_id: photo.id), target: "_blank", rel: "noopener" do %>
+              <%= image_tag photo_general_cargo_receipt_path(@receipt, photo_id: photo.id), alt: photo.blob.filename.to_s, loading: "lazy", class: "aspect-square w-full rounded-2xl object-cover" %>
+            <% end %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+  <% end %>
+  <section class="space-y-4 rounded-3xl bg-white p-6 shadow-sm">
+    <h2 class="flex items-center gap-2 text-lg font-bold"><%= material_icon "inventory_2" %> <%= t("cargo_manifests.show.items_title") %></h2>
+    <% @items.each do |item| %>
+      <div class="space-y-3 rounded-2xl bg-slate-50 p-4">
+        <p class="font-semibold"><%= item.description %> · <%= item.cargo_packaging.name %> · <%= item.quantity %></p>
+        <p class="text-sm text-slate-600"><%= item.stored? ? "#{t('general_receipts.stored')} · #{item.location_label}" : t(item.dispatched? ? "general_receipts.dispatched" : "general_receipts.pending") %></p>
+        <% if policy(@receipt).adjust? && @receipt.in_yard? && item.captured? && (@receipt.adjustment_pending? || @discrepancies.any?) %>
+          <%= form_with url: adjust_item_general_cargo_receipt_path(@receipt), scope: :cargo_item, class: "grid gap-3 sm:grid-cols-2" do |f| %>
+            <%= hidden_field_tag :item_id, item.id %>
+            <%= f.label :description, CargoItem.human_attribute_name(:description) %>
+            <%= f.text_field :description, value: item.description, required: true, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+            <%= f.label :quantity, CargoItem.human_attribute_name(:quantity) %>
+            <%= f.number_field :quantity, value: item.quantity, min: 1, required: true, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+            <%= f.label :cargo_packaging_id, CargoItem.human_attribute_name(:cargo_packaging_id) %>
+            <%= f.collection_select :cargo_packaging_id, (@packagings + [ item.cargo_packaging ]).uniq, :id, :name, { selected: item.cargo_packaging_id }, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+            <%= f.label :weight_kg, CargoItem.human_attribute_name(:weight_kg) %>
+            <%= f.number_field :weight_kg, value: item.weight_kg, min: 0.001, step: 0.001, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+            <%= f.label :origin_identifier, CargoItem.human_attribute_name(:origin_identifier) %>
+            <%= f.text_field :origin_identifier, value: item.origin_identifier, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+            <%= f.button t("general_receipts.adjust"), class: "min-h-12 cursor-pointer rounded-full bg-indigo-700 px-5 text-white" %>
+          <% end %>
+          <%= button_to t("shared.actions.destroy"), remove_item_general_cargo_receipt_path(@receipt, item_id: item.id), method: :delete, class: "min-h-12 cursor-pointer text-red-700" %>
+        <% end %>
+      </div>
+    <% end %>
+    <% @discrepancies.each do |difference| %>
+      <p class="rounded-2xl bg-amber-50 p-4 text-amber-900"><%= difference.cargo_item&.description || t("general_receipts.pending") %> · <%= difference.reason %></p>
+    <% end %>
+    <% if policy(@receipt).adjust? && @receipt.in_yard? && (@receipt.adjustment_pending? || @discrepancies.any?) %>
+      <h3 class="font-semibold"><%= t("general_receipts.add_item") %></h3>
+      <%= form_with url: adjust_item_general_cargo_receipt_path(@receipt), scope: :cargo_item, class: "grid gap-3 sm:grid-cols-2" do |f| %>
+        <%= f.label :description, CargoItem.human_attribute_name(:description) %>
+        <%= f.text_field :description, required: true, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+        <%= f.label :cargo_packaging_id, CargoItem.human_attribute_name(:cargo_packaging_id) %>
+        <%= f.collection_select :cargo_packaging_id, @packagings, :id, :name, {}, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+        <%= f.label :quantity, CargoItem.human_attribute_name(:quantity) %>
+        <%= f.number_field :quantity, min: 1, value: 1, required: true, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+        <%= f.label :weight_kg, CargoItem.human_attribute_name(:weight_kg) %>
+        <%= f.number_field :weight_kg, min: 0.001, step: 0.001, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+        <%= f.label :origin_identifier, CargoItem.human_attribute_name(:origin_identifier) %>
+        <%= f.text_field :origin_identifier, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+        <label class="flex min-h-12 items-center gap-2"><%= f.check_box :generate_qr %> <%= t("cargo_items.form.generate_qr") %></label>
+        <%= f.button t("general_receipts.add_item"), class: "min-h-12 cursor-pointer rounded-full bg-indigo-700 px-5 text-white" %>
+      <% end %>
+      <%= button_to t("general_receipts.confirm_adjustment"), confirm_adjustment_general_cargo_receipt_path(@receipt), method: :patch, class: "min-h-12 cursor-pointer rounded-full bg-amber-100 px-5 text-amber-900" %>
+    <% end %>
+    <% if policy(@receipt).confirm? && @receipt.in_yard? %>
+      <%= button_to t("general_receipts.confirm"), confirm_general_cargo_receipt_path(@receipt), method: :patch, class: "min-h-12 cursor-pointer rounded-full bg-emerald-700 px-5 text-white" %>
+    <% end %>
+  </section>
+  <% if current_user.admin? %>
+    <section class="space-y-3 rounded-3xl bg-white p-6 shadow-sm">
+      <h2 class="text-lg font-bold"><%= t("general_receipts.history") %></h2>
+      <% @events.each do |event| %>
+        <article class="rounded-2xl bg-slate-50 p-4">
+          <p class="font-semibold"><%= t("general_receipts.events.#{event.event}") %> · <%= event.user.email %> · <%= l(event.created_at.in_time_zone, format: :long) %></p>
+          <% if event.details.present? %><pre class="mt-2 overflow-x-auto whitespace-pre-wrap text-sm"><%= JSON.pretty_generate(event.details) %></pre><% end %>
+        </article>
+      <% end %>
+    </section>
+  <% end %>
+</div>

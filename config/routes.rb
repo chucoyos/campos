@@ -39,6 +39,26 @@ Rails.application.routes.draw do
     end
     resources :cargo_items, only: %i[show create update destroy]
   end
+  resources :general_cargo_receipts, only: :show do
+    member do
+      post :issue_pass
+      post :report_discrepancy
+      post :adjust_item
+      delete "items/:item_id", action: :remove_item, as: :remove_item
+      patch :confirm_adjustment
+      patch :confirm
+      post :photos, action: :upload_photos
+      get "photos/:photo_id", action: :photo, as: :photo
+      delete "photos/:photo_id", action: :remove_photo
+    end
+  end
+  post "cargo_manifests/:id/general_receipt", to: "general_cargo_receipts#create", as: :create_general_cargo_receipt
+  resources :general_cargo_receipt_passes, only: :show do
+    patch :cancel, on: :member
+  end
+  get "gate/receipt/:token", to: "general_cargo_receipt_gate#open", as: :general_receipt_gate_pass
+  get "gate/receipts/:id", to: "general_cargo_receipt_gate#show", as: :general_receipt_gate
+  post "gate/receipts/:id", to: "general_cargo_receipt_gate#complete", as: :complete_general_receipt_gate
   resources :cargo_packagings, except: :show
   resources :containers do
     member do

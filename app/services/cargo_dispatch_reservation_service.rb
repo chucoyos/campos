@@ -69,7 +69,7 @@ class CargoDispatchReservationService
     valid_container = !instruction.criterion.in?(%w[all half]) || instruction.container_id == manifest.container_id
     valid_packaging = instruction.cargo_packaging_id.nil? || instruction.cargo_packaging_id == item.cargo_packaging_id
     valid_weight = instruction.criterion != "weight" || item.weight_kg.present?
-    unless valid_origin && valid_client && valid_container && valid_packaging && valid_weight && manifest.confirmed? && item.stored?
+    unless valid_origin && valid_client && valid_container && valid_packaging && valid_weight && manifest.confirmed? && manifest.ready_for_dispatch? && item.stored?
       raise Error, I18n.t("cargo_dispatch.errors.invalid_item")
     end
   end

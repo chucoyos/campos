@@ -9,7 +9,7 @@ RSpec.describe CargoDispatchOperationService do
   let(:instruction) { request.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 10) }
   let(:trip) { request.trips.create!(origin_type: "general", transport_mode: "customer", transport_name: "Propio", created_by: admin) }
   let(:item) do
-    manifest = create(:cargo_manifest, client: client)
+    manifest = create(:cargo_manifest, :legacy_general, client: client)
     line = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: 10, weight_kg: nil)
     manifest.confirm_by!(admin)
     line.store_at!(create(:warehouse_slot), "A", admin)

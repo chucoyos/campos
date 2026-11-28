@@ -26,8 +26,13 @@ class WarehouseSlotsController < ApplicationController
   end
 
   def load_slot_data
-    @items_by_section = @slot.cargo_items.physically_stored.includes(:cargo_packaging, cargo_manifest: :container).group_by(&:slot_section)
-    @movable_items = movable_items.includes(:cargo_packaging, :warehouse_slot, cargo_manifest: %i[client container]).order(:status, :id).limit(200)
+    items = @slot.cargo_items.physically_stored.includes(:cargo_packaging, cargo_manifest: :container).to_a
+    receipt_manifest_ids = items.filter_map { |item| item.cargo_manifest.id if item.cargo_manifest.requires_general_receipt? }.uniq
+    confirmed_ids = GeneralCargoReceipt.where(cargo_manifest_id: receipt_manifest_ids, status: %w[confirmed completed]).pluck(:cargo_manifest_id)
+    @pending_receipt_manifest_ids = receipt_manifest_ids - confirmed_ids
+    @items_by_section = items.group_by(&:slot_section)
+    @movable_items = movable_items.includes(:cargo_packaging, cargo_manifest: %i[client container]).order(:status, :id).limit(200).to_a
+    ActiveRecord::Associations::Preloader.new(records: @movable_items.select(&:warehouse_slot_id?), associations: :warehouse_slot).call
   end
 
   # Líneas de capturas confirmadas que aún no están en esta ubicación (incluye reubicaciones).

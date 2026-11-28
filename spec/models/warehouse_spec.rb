@@ -45,7 +45,7 @@ RSpec.describe "Warehouse locations", type: :model do
 
     # Las líneas solo se crean en borrador; después se confirma la captura.
     def confirmed_item
-      create(:cargo_item).tap do |line|
+      create(:cargo_item, cargo_manifest: create(:cargo_manifest, :legacy_general)).tap do |line|
         line.cargo_manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
         line.reload
       end

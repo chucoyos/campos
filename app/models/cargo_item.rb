@@ -22,6 +22,13 @@ class CargoItem < ApplicationRecord
     with_physical_quantity.where(status: "stored")
       .where("cargo_items.warehouse_slot_id IS NOT NULL AND cargo_items.quantity > COALESCE(cargo_dispatch_loads.loaded_quantity, 0)")
   }
+  scope :available_for_dispatch, -> {
+    joins(:cargo_manifest).where(
+      "cargo_manifests.container_id IS NOT NULL OR cargo_manifests.general_receipt_required = FALSE OR EXISTS " \
+      "(SELECT 1 FROM general_cargo_receipts WHERE general_cargo_receipts.cargo_manifest_id = cargo_manifests.id " \
+      "AND general_cargo_receipts.status IN ('confirmed', 'completed'))"
+    )
+  }
 
   aasm column: :status, whiny_persistence: true do
     state :captured, initial: true
@@ -37,7 +44,7 @@ class CargoItem < ApplicationRecord
     end
   end
 
-  attr_accessor :generate_qr
+  attr_accessor :generate_qr, :receipt_adjustment
 
   normalizes :description, with: ->(description) { description.strip }
   normalizes :origin_identifier, with: ->(identifier) { identifier.strip.presence }
@@ -58,11 +65,20 @@ class CargoItem < ApplicationRecord
 
   # Ubica o reubica la línea; el historial queda con el usuario y la fecha.
   def store_at!(slot, section, user)
-    with_lock do
+    CargoItem.transaction do
+      manifest = CargoManifest.lock.find(cargo_manifest_id)
+      receipt = GeneralCargoReceipt.lock.find_by(cargo_manifest_id: manifest.id) if manifest.requires_general_receipt?
+      lock!
+      if manifest.confirmed? && manifest.requires_general_receipt? && captured? &&
+          (!receipt&.in_yard? || receipt.adjustment_pending? || receipt.discrepancies.open.exists?(cargo_item_id: id))
+        errors.add(:base, :receipt_not_ready)
+        raise ActiveRecord::RecordInvalid, self
+      end
       @previous_location = [ warehouse_slot, slot_section ]
       @audit_user = user
       assign_attributes(warehouse_slot: slot, slot_section: section)
       store!
+      receipt&.touch
     end
   rescue StandardError
     restore_attributes
@@ -108,7 +124,7 @@ class CargoItem < ApplicationRecord
   end
 
   def manifest_is_draft
-    errors.add(:cargo_manifest, :not_draft) unless cargo_manifest&.draft?
+    errors.add(:cargo_manifest, :not_draft) unless cargo_manifest&.draft? || receipt_adjustment
   end
 
   def packaging_is_active

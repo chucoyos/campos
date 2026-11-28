@@ -1,4 +1,67 @@
 es:
+  general_receipts:
+    title: "Recepción de carga general"
+    pass_title: "Pase de ingreso de carga general"
+    number: "Recepción #%{number}"
+    issue: "Emitir pase de ingreso"
+    pass_hint: "Válido durante 48 horas hasta el ingreso; después presenta el mismo QR para salir."
+    expires_at: "Vence antes del ingreso: %{time}"
+    entered_at: "Ingreso registrado: %{time}"
+    cancel: "Cancelar pase"
+    confirm: "Confirmar recepción"
+    report: "Reportar diferencia"
+    discrepancy_pending: "Diferencia pendiente de revisión por administración."
+    awaiting_confirmation: "Ubicada; recepción pendiente de confirmación."
+    reason: "Describe la diferencia"
+    adjust: "Guardar ajuste"
+    add_item: "Agregar partida pendiente"
+    confirm_adjustment: "Confirmar ajustes"
+    pending: "Pendiente"
+    stored: "Ubicada"
+    dispatched: "Despachada"
+    history: "Historial de recepción"
+    events:
+      pass_issued: "Pase emitido"
+      pass_expired: "Pase vencido"
+      pass_cancelled: "Pase cancelado"
+      entered: "Ingreso registrado"
+      exit_scanned: "Escaneo de salida"
+      exited: "Salida registrada"
+      discrepancy_reported: "Diferencia reportada"
+      item_adjusted: "Partida ajustada"
+      adjustment_confirmed: "Ajustes confirmados"
+      confirmed: "Recepción confirmada"
+      photos_added: "Fotos agregadas"
+      photo_removed: "Foto eliminada"
+    photos_entry: "Fotos de ingreso"
+    photos_exit: "Fotos de salida"
+    statuses:
+      pending: "Pendiente de ingreso"
+      in_yard: "En recepción"
+      confirmed: "Recepción confirmada"
+      completed: "Camión salió"
+      active: "Vigente"
+      cancelled: "Cancelado"
+      expired: "Vencido"
+    flash:
+      issued: "Pase de ingreso emitido."
+      cancelled: "Pase cancelado."
+      entered: "Ingreso registrado; la recepción está disponible para Montacargas."
+      exited: "Salida del camión registrada."
+      reported: "Diferencia registrada para revisión de administración."
+      adjusted: "Ajuste guardado; confirma los ajustes para continuar."
+      adjustment_confirmed: "Ajustes confirmados."
+      confirmed: "Recepción confirmada."
+    errors:
+      not_eligible: "La captura debe ser de carga general, estar confirmada y no tener mercancía ubicada."
+      not_pending: "La recepción ya no está pendiente de ingreso."
+      active_pass: "La recepción ya tiene un pase vigente."
+      pass_unusable: "El pase no está vigente."
+      not_confirmed: "La salida requiere confirmar toda la recepción."
+      not_in_yard: "El camión debe ingresar antes de reportar diferencias."
+      invalid_item: "La partida debe estar pendiente y la diferencia requiere un motivo."
+      no_discrepancy: "No hay una discrepancia pendiente que pueda ajustarse."
+      not_ready: "Ubica todas las partidas y resuelve las diferencias antes de confirmar."
   cargo_dispatch:
     tally:
       title: "Tarja de salida de almacén"
@@ -1473,6 +1536,12 @@ es:
       cargo_manifest:
         one: "Registro de mercancía"
         other: "Registros de mercancía"
+      general_cargo_receipt:
+        one: "Recepción de carga general"
+        other: "Recepciones de carga general"
+      general_cargo_receipt_pass:
+        one: "Pase de ingreso de carga general"
+        other: "Pases de ingreso de carga general"
       warehouse_bay:
         one: "Nave"
         other: "Naves"
@@ -1555,6 +1624,8 @@ es:
               cannot_confirm: "agrega al menos una mercancía y deja el registro en borrador antes de confirmarlo"
         cargo_item:
           attributes:
+            base:
+              receipt_not_ready: "requiere el ingreso del camión y no debe tener diferencias pendientes"
             cargo_manifest:
               not_draft: "debe estar en borrador para modificar su mercancía"
               not_confirmed: "debe estar confirmada para ubicar su mercancía"
@@ -1676,6 +1747,12 @@ es:
         plate: "Placas"
         unit_type: "Tipo de unidad"
         role: "Rol"
+      general_cargo_receipt_pass:
+        operator_name: "Operador"
+        plate: "Placas"
+        economic_number: "Número económico"
+        unit_type: "Tipo de unidad"
+        token: "Código QR"
       yard_area:
         code: "Código"
         name: "Nombre"

@@ -1,0 +1,18 @@
+<div class="mx-auto w-full max-w-3xl space-y-5">
+  <section class="space-y-4 rounded-3xl bg-white p-6 shadow-sm">
+    <h1 class="flex items-center gap-2 text-2xl font-bold"><%= material_icon "qr_code_2" %> <%= t("general_receipts.pass_title") %></h1>
+    <p><%= t("general_receipts.number", number: @pass.general_cargo_receipt_id) %> · <%= t("general_receipts.statuses.#{@pass.status}") %></p>
+    <p><%= @pass.operator_name %> · <%= @pass.plate %></p>
+    <p class="text-sm text-slate-600"><%= @pass.entered_at? ? t("general_receipts.entered_at", time: l(@pass.entered_at.in_time_zone, format: :long)) : t("general_receipts.expires_at", time: l(@pass.expires_at.in_time_zone, format: :long)) %></p>
+    <p class="text-sm text-slate-600"><%= t("general_receipts.pass_hint") %></p>
+    <% if @gate_url %>
+      <%= raw RQRCode::QRCode.new(@gate_url, level: :m).as_svg(module_size: 4, standalone: true, use_path: true) %>
+      <p class="break-all font-mono text-sm"><%= @pass.token %></p>
+      <%= link_to t("movement_passes.show.download"), general_cargo_receipt_pass_path(@pass, format: :pdf), target: "_blank", rel: "noopener", class: "inline-flex min-h-12 items-center gap-2 rounded-full bg-indigo-700 px-5 text-white" %>
+      <% if policy(@pass.general_cargo_receipt).cancel? && !@pass.entered_at? %>
+        <%= button_to t("general_receipts.cancel"), cancel_general_cargo_receipt_pass_path(@pass), method: :patch, class: "min-h-12 cursor-pointer rounded-full px-5 text-red-700" %>
+      <% end %>
+    <% end %>
+    <%= link_to t("general_receipts.title"), general_cargo_receipt_path(@pass.general_cargo_receipt), class: "inline-flex min-h-12 items-center text-indigo-700" %>
+  </section>
+</div>
