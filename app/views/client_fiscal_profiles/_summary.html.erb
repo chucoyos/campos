@@ -1,0 +1,32 @@
+<% profile = client.client_fiscal_profile %>
+<% if policy(profile || ClientFiscalProfile.new(client: client)).show? %>
+  <section class="mt-6 space-y-4 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
+    <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900">
+      <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-100 text-sky-800"><%= material_icon "receipt_long" %></span>
+      <%= t("client_fiscal_profiles.title") %>
+    </h2>
+    <% if profile %>
+      <% catalogs = { tax_regime_code: ClientFiscalCatalog::TAX_REGIMES, cfdi_use_code: ClientFiscalCatalog::CFDI_USES,
+                      payment_form_code: ClientFiscalCatalog::PAYMENT_FORMS, payment_method_code: ClientFiscalCatalog::PAYMENT_METHODS,
+                      country_code: ClientFiscalCatalog::COUNTRIES } %>
+      <dl class="grid gap-4 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+        <% %i[rfc legal_name tax_regime_code cfdi_use_code payment_form_code payment_method_code country_code state postal_code email street neighborhood exterior_number interior_number municipality].each do |attribute| %>
+          <% value = profile.public_send(attribute) %>
+          <% catalog = attribute == :state && profile.mexico? ? ClientFiscalCatalog::MEXICAN_STATES : catalogs[attribute] %>
+          <div>
+            <dt class="text-slate-500"><%= ClientFiscalProfile.human_attribute_name(attribute) %></dt>
+            <dd class="break-words font-medium text-slate-800"><%= value.present? ? (catalog ? "#{value} — #{catalog.fetch(value, value)}" : value) : "—" %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <%= link_to edit_client_fiscal_profile_path(client), class: "inline-flex min-h-12 items-center gap-2 rounded-full bg-sky-100 px-5 font-medium text-sky-900 no-underline hover:bg-sky-200" do %>
+        <%= material_icon "edit" %> <%= t("client_fiscal_profiles.edit") %>
+      <% end %>
+    <% else %>
+      <p class="text-sm text-slate-600"><%= t("client_fiscal_profiles.empty") %></p>
+      <%= link_to new_client_fiscal_profile_path(client), class: "inline-flex min-h-12 items-center gap-2 rounded-full bg-sky-100 px-5 font-medium text-sky-900 no-underline hover:bg-sky-200" do %>
+        <%= material_icon "add" %> <%= t("client_fiscal_profiles.add") %>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

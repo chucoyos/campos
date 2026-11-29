@@ -94,6 +94,12 @@ Para viajes nuevos, la tarja PDF está disponible desde la confirmación adminis
 
 El listado de MBL se ordena por fecha de registro, con filtros de fecha, cliente y disponibilidad y opción de ordenar por menor saldo. Un MBL sin captura se distingue de uno sin disponibilidad; ninguno se considera cerrado automáticamente. El cierre automático, servicio y facturación siguen pendientes.
 
+### Datos fiscales de clientes
+
+Administración puede registrar un perfil fiscal opcional por cliente desde su detalle; solo administración puede consultarlo o modificarlo. Incluye RFC, razón social, régimen fiscal, uso CFDI, forma y método de pago, así como domicilio fiscal. País, estado, código postal y correo son obligatorios; el resto del domicilio es opcional. Para México se selecciona estado por clave y se exige un código postal de cinco dígitos; los domicilios extranjeros admiten estado y código postal en texto. Al elegir PPD se asigna automáticamente la forma 99.
+
+Los selectores fiscales utilizan la lista simplificada proporcionada para este proyecto: no se comprueba su vigencia ni la compatibilidad entre régimen y uso CFDI. Las claves de países y estados se contrastaron con el esquema SAT `catCFDI.xsd` publicado en 2024; los nombres de países provienen de la gema `countries`. Estos datos no validan la inscripción o situación del contribuyente ni generan facturas; deben verificarse frente al catálogo SAT vigente antes de facturar.
+
 ### Captura inicial de mercancías
 
 La mercancía se registra en un manifiesto asociado a un cliente. Si procede de un contenedor, se asocia al contenedor y hereda la relación con su MBL; si es carga general, se registra directamente para el cliente, sin MBL ni contenedor.

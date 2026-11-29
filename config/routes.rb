@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   devise_for :users
   resources :users
   resources :clients do
+    resource :fiscal_profile, controller: "client_fiscal_profiles", only: %i[new create edit update]
     member do
       post "users", action: :link_user, as: :link_user
       delete "users/:user_id", action: :unlink_user, as: :unlink_user

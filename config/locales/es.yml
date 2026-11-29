@@ -448,6 +448,8 @@ es:
       update: "Cliente actualizado."
       destroy: "Cliente eliminado."
       destroy_restricted: "No se puede eliminar el cliente porque tiene MBL asociados."
+    client_fiscal_profiles:
+      saved: "Perfil fiscal guardado."
     container_assignments:
       create:
         one: "Se asignó 1 contenedor al transportista."
@@ -965,6 +967,18 @@ es:
       subtitle: "Registra un cliente."
     edit:
       title: "Editar cliente"
+  client_fiscal_profiles:
+    title: "Perfil fiscal"
+    fiscal_data: "Datos fiscales"
+    address: "Domicilio fiscal"
+    empty: "Este cliente aún no tiene perfil fiscal."
+    add: "Agregar perfil fiscal"
+    edit: "Editar perfil fiscal"
+    select: "Selecciona una opción"
+    payment_hint: "Con PPD la forma de pago se asigna automáticamente a 99 — Por definir."
+    compatibility_hint: "Las opciones fiscales se guardan sin verificar su compatibilidad entre sí ni su vigencia ante el SAT."
+    required: "Obligatorio"
+    optional: "Opcional"
   container_assignments:
     operations:
       ingreso: "Ingreso"
@@ -1590,6 +1604,7 @@ es:
         submit: "Cambiar contraseña"
   activerecord:
     models:
+      client_fiscal_profile: "Perfil fiscal"
       service_catalog_item: "Servicio"
       client_service_rate: "Tarifa especial"
       yard_storage_start_override: "Fecha inicial de resguardo"
@@ -1814,6 +1829,23 @@ es:
               invalid_type: "debe ser un archivo PDF"
               too_large: "no puede pesar más de %{max} MB"
     attributes:
+      client_fiscal_profile:
+        client: "Cliente"
+        rfc: "RFC"
+        legal_name: "Razón social"
+        tax_regime_code: "Régimen fiscal"
+        cfdi_use_code: "Uso CFDI"
+        payment_form_code: "Forma de pago"
+        payment_method_code: "Método de pago"
+        country_code: "País"
+        state: "Estado"
+        postal_code: "Código postal"
+        email: "Correo electrónico"
+        street: "Calle"
+        neighborhood: "Colonia"
+        exterior_number: "Número exterior"
+        interior_number: "Número interior"
+        municipality: "Municipio"
       container_assignment:
         container: "Contenedor"
         container_id: "Contenedor"

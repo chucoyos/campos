@@ -95,3 +95,5 @@ gem "rqrcode", "~> 2.2"
 gem "pagy", "~> 43.7"
 
 gem "prawn", "~> 2.5"
+
+gem "countries", "~> 6.0"

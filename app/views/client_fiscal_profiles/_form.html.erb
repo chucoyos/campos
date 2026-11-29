@@ -1,0 +1,99 @@
+<% input_class = "min-h-12 w-full min-w-0 rounded-lg border border-slate-400 bg-white px-4 text-slate-900 transition-colors duration-200 hover:border-slate-600 focus:border-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-800 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500" %>
+<% label_class = "mb-2 block text-sm font-medium text-slate-700" %>
+<% catalog_options = ->(catalog, value) { catalog.merge(value.present? && !catalog.key?(value) ? { value => value } : {}).map { |code, name| ["#{code} — #{name}", code] } } %>
+<% field_label = ->(attribute, required) { "#{ClientFiscalProfile.human_attribute_name(attribute)} (#{t("client_fiscal_profiles.#{required ? 'required' : 'optional'}")})" } %>
+<div class="mx-auto w-full max-w-5xl">
+  <%= link_to client_path(client), class: "mb-4 inline-flex min-h-12 items-center gap-2 rounded-full px-3 text-sm font-medium text-sky-800 no-underline transition-colors duration-200 hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-800" do %>
+    <%= material_icon "arrow_back" %> <%= t("shared.actions.back") %>
+  <% end %>
+  <header class="mb-6 flex items-start gap-4">
+    <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-800"><%= material_icon "receipt_long", classes: "!text-3xl" %></span>
+    <div class="min-w-0">
+      <h1 class="text-2xl font-semibold text-slate-900 sm:text-3xl"><%= t("client_fiscal_profiles.title") %></h1>
+      <p class="mt-1 break-words text-sm text-slate-600"><%= client.name %></p>
+    </div>
+  </header>
+  <%= form_with model: profile, url: client_fiscal_profile_path(client), method: profile.persisted? ? :patch : :post,
+        data: { controller: "fiscal-profile" }, class: "space-y-6" do |f| %>
+    <% if profile.errors.any? %>
+      <div class="flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+        <%= material_icon "error", classes: "shrink-0" %>
+        <ul class="list-disc pl-5"><% profile.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+      </div>
+    <% end %>
+    <section aria-labelledby="fiscal-data-heading" class="rounded-3xl border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
+      <h2 id="fiscal-data-heading" class="flex items-center gap-3 text-lg font-semibold text-slate-900">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800"><%= material_icon "badge" %></span>
+        <%= t("client_fiscal_profiles.fiscal_data") %>
+      </h2>
+      <div class="mt-5 flex items-start gap-3 rounded-2xl bg-sky-100/70 p-4 text-sm text-sky-950">
+        <%= material_icon "info", classes: "shrink-0 text-sky-800" %>
+        <p><%= t("client_fiscal_profiles.compatibility_hint") %></p>
+      </div>
+      <div class="mt-6 grid gap-5 md:grid-cols-2">
+        <% %i[rfc legal_name].each do |attribute| %>
+          <div class="min-w-0">
+            <%= f.label attribute, field_label.call(attribute, true), class: label_class %>
+            <%= f.text_field attribute, required: true, maxlength: attribute == :rfc ? 13 : 255, class: input_class %>
+          </div>
+        <% end %>
+        <% { tax_regime_code: ClientFiscalCatalog::TAX_REGIMES, cfdi_use_code: ClientFiscalCatalog::CFDI_USES,
+             payment_method_code: ClientFiscalCatalog::PAYMENT_METHODS, payment_form_code: ClientFiscalCatalog::PAYMENT_FORMS }.each do |attribute, catalog| %>
+          <div class="min-w-0">
+            <%= f.label attribute, field_label.call(attribute, true), class: label_class %>
+            <%= f.select attribute, catalog_options.call(catalog, profile.public_send(attribute)), { include_blank: t("client_fiscal_profiles.select") },
+                  required: attribute != :payment_form_code || profile.payment_method_code != "PPD", class: input_class,
+                  data: { fiscal_profile_target: attribute == :payment_method_code ? "method" : (attribute == :payment_form_code ? "form" : nil),
+                          action: attribute == :payment_method_code || attribute == :payment_form_code ? "change->fiscal-profile#payment" : nil } %>
+          </div>
+        <% end %>
+      </div>
+      <div class="mt-5 flex items-start gap-2 text-sm text-slate-600">
+        <%= material_icon "info", classes: "shrink-0 text-slate-500" %>
+        <p><%= t("client_fiscal_profiles.payment_hint") %></p>
+      </div>
+    </section>
+    <section aria-labelledby="fiscal-address-heading" class="rounded-3xl border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-8">
+      <h2 id="fiscal-address-heading" class="flex items-center gap-3 text-lg font-semibold text-slate-900">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800"><%= material_icon "location_on" %></span>
+        <%= t("client_fiscal_profiles.address") %>
+      </h2>
+      <div class="mt-6 grid gap-5 md:grid-cols-2">
+        <div class="min-w-0">
+          <%= f.label :country_code, field_label.call(:country_code, true), class: label_class %>
+          <%= f.select :country_code, catalog_options.call(ClientFiscalCatalog::COUNTRIES, profile.country_code),
+                { include_blank: t("client_fiscal_profiles.select") }, required: true, class: input_class,
+                data: { fiscal_profile_target: "country", action: "change->fiscal-profile#country" } %>
+        </div>
+        <div class="min-w-0">
+          <%= f.label :state, field_label.call(:state, true), for: profile.mexico? ? "fiscal-state-mexican" : "fiscal-state-foreign",
+                class: label_class, data: { fiscal_profile_target: "stateLabel" } %>
+          <%= f.select :state, catalog_options.call(ClientFiscalCatalog::MEXICAN_STATES, profile.mexico? ? profile.state : nil),
+                { include_blank: t("client_fiscal_profiles.select") }, required: profile.mexico?, disabled: !profile.mexico?,
+                id: "fiscal-state-mexican", class: "#{input_class} #{'hidden' unless profile.mexico?}", data: { fiscal_profile_target: "mexicanState" } %>
+          <%= f.text_field :state, required: !profile.mexico?, disabled: profile.mexico?, maxlength: 255,
+                id: "fiscal-state-foreign", value: profile.mexico? ? nil : profile.state,
+                class: "#{input_class} #{'hidden' if profile.mexico?}", data: { fiscal_profile_target: "foreignState" } %>
+        </div>
+        <% %i[postal_code municipality street neighborhood exterior_number interior_number email].each do |attribute| %>
+          <div class="min-w-0">
+            <%= f.label attribute, field_label.call(attribute, attribute.in?(%i[postal_code email])), class: label_class %>
+            <% if attribute == :email %>
+              <%= f.email_field attribute, required: true, maxlength: 255, class: input_class %>
+            <% else %>
+              <%= f.text_field attribute, required: attribute == :postal_code, maxlength: 255, class: input_class %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </section>
+    <div class="flex flex-wrap items-center gap-3">
+      <%= f.button class: "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-sky-800 px-6 font-medium text-white shadow-sm transition-all duration-200 ease-out hover:bg-sky-900 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-800 active:scale-95" do %>
+        <%= material_icon "save" %> <%= t("shared.actions.save") %>
+      <% end %>
+      <%= link_to client_path(client), class: "inline-flex min-h-12 items-center justify-center rounded-full px-6 font-medium text-sky-800 no-underline transition-all duration-200 ease-out hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-800 active:scale-95" do %>
+        <%= t("shared.actions.cancel") %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

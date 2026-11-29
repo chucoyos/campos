@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_193000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_002200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -248,6 +248,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_193000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_carriers_on_name"
+  end
+
+  create_table "client_fiscal_profiles", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "rfc", null: false
+    t.string "legal_name", null: false
+    t.string "tax_regime_code", null: false
+    t.string "cfdi_use_code", null: false
+    t.string "payment_form_code", null: false
+    t.string "payment_method_code", null: false
+    t.string "country_code", null: false
+    t.string "state", null: false
+    t.string "postal_code", null: false
+    t.string "email", null: false
+    t.string "street"
+    t.string "neighborhood"
+    t.string "exterior_number"
+    t.string "interior_number"
+    t.string "municipality"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_client_fiscal_profiles_on_client_id", unique: true
   end
 
   create_table "client_service_rates", force: :cascade do |t|
@@ -750,6 +772,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_193000) do
   add_foreign_key "cargo_manifest_events", "users", on_delete: :nullify
   add_foreign_key "cargo_manifests", "clients"
   add_foreign_key "cargo_manifests", "containers"
+  add_foreign_key "client_fiscal_profiles", "clients"
   add_foreign_key "client_service_rates", "clients"
   add_foreign_key "client_service_rates", "service_catalog_items"
   add_foreign_key "container_assignments", "carriers"
