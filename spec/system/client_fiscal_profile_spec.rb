@@ -11,6 +11,8 @@ RSpec.describe "Captura de perfil fiscal", type: :system do
   after { page.driver.quit }
 
   it "mantiene los campos accesibles y sin desbordamiento en móvil y escritorio" do
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [ "*fonts.googleapis.com*", "*fonts.gstatic.com*" ])
     visit new_client_fiscal_profile_path(create(:client))
 
     [ [ 390, 844 ], [ 1366, 768 ] ].each do |width, height|
