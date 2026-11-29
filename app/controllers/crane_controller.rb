@@ -19,6 +19,7 @@ class CraneController < ApplicationController
     rehandle_orders = @work_orders.select(&:reacomodo?)
     # Solo los reacomodos consultan el MBL (para acotar destinos); precargarlo para el resto sería innecesario.
     ActiveRecord::Associations::Preloader.new(records: rehandle_orders.map(&:container), associations: :master_bl).call
+    ActiveRecord::Associations::Preloader.new(records: rehandle_orders.select(&:movement_plan_id), associations: :movement_plan).call
     @destination_options = rehandle_orders.to_h do |order|
       [ order.id, destination_slots(order.container, order.work_schedule_id, except_work_order_id: order.id, except_movement_plan_id: order.movement_plan_id) ]
     end
@@ -33,7 +34,7 @@ class CraneController < ApplicationController
     authorize work_order
     CraneTaskService.complete(work_order:, user: current_user, yard_slot_id: params[:yard_slot_id])
     redirect_to crane_return_path, notice: t("flash.crane.completed")
-  rescue CraneTaskService::Error => error
+  rescue CraneTaskService::Error, YardServiceChargeGenerator::Error => error
     redirect_to crane_return_path, alert: error.message
   end
 

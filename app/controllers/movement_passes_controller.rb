@@ -8,12 +8,16 @@ class MovementPassesController < ApplicationController
 
   def new
     authorize MovementPass
-    return redirect_to movement_passes_path, alert: t("movement_passes.new.carrier_required") if carrier_required?
 
     if params[:assignment_id].present? || params[:container_id].present?
       @pass = build_pass
       authorize @pass, :create?
+      return redirect_to carrier_required_return_path, alert: t("movement_passes.new.carrier_required") if carrier_required?
+
+      @pass.load_status = @pass.container.status unless @pass.container.with_master_bl?
     else
+      return redirect_to movement_passes_path, alert: t("movement_passes.new.carrier_required") if carrier_required?
+
       load_options
     end
   end
@@ -21,7 +25,7 @@ class MovementPassesController < ApplicationController
   def create
     @pass = build_pass(pass_params)
     authorize @pass
-    return redirect_to movement_passes_path, alert: t("movement_passes.new.carrier_required") if carrier_required?
+    return redirect_to carrier_required_return_path, alert: t("movement_passes.new.carrier_required") if carrier_required?
 
     if @pass.save
       redirect_to movement_pass_path(@pass), notice: t("flash.movement_passes.create")
@@ -92,6 +96,10 @@ class MovementPassesController < ApplicationController
     !current_user.admin? && current_user.carrier_id.blank?
   end
 
+  def carrier_required_return_path
+    @pass.container.with_master_bl? ? movement_passes_path : container_path(@pass.container)
+  end
+
   def pass_params
     params.fetch(:movement_pass, {}).permit(:load_status, vehicles_attributes: %i[role carrier_id economic_number operator_name plate unit_type])
   end
@@ -101,14 +109,6 @@ class MovementPassesController < ApplicationController
                      .where.not(id: MovementPass.active.where.not(container_assignment_id: nil).select(:container_assignment_id)).order(:id)
     @assignments = @assignments.includes(container: { master_bl: :client }) if current_user.admin?
     @assignments = @assignments.none unless current_user.admin? || current_user.carrier_member?
-    @containers = standalone_containers.includes(:client).order(:number)
-  end
-
-  def standalone_containers
-    return Container.active.where(master_bl_id: nil) if current_user.admin?
-    return Container.none unless current_user.client_member?
-
-    Container.active.where(master_bl_id: nil, client_id: current_user.client_id)
   end
 
   def filter_fields

@@ -11,6 +11,8 @@ class ClientsController < ApplicationController
   def show
     @users = @client.users.order(:email)
     @linkable_users = User.where(role: User::EXTERNAL_ROLES, client_id: nil).order(:email)
+    @service_catalog_items = ServiceCatalogItem.order(:name)
+    @client_service_rates = @client.client_service_rates.index_by(&:service_catalog_item_id)
   end
 
   def new

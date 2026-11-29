@@ -1,8 +1,10 @@
 <% input = "w-full rounded-2xl border border-slate-200 bg-white p-3 focus:border-indigo-500 focus:outline-none" %>
 <% label = "mb-1 block text-sm font-medium text-slate-700" %>
 <div class="mx-auto w-full max-w-3xl">
-  <%= link_to movement_passes_path, class: "mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800" do %>
-    <%= material_icon "arrow_back" %> <%= t("shared.actions.back") %>
+  <% standalone_pass = @pass && !@pass.container.with_master_bl? %>
+  <% return_path = standalone_pass ? container_path(@pass.container) : movement_passes_path %>
+  <%= link_to return_path, class: "mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800" do %>
+    <%= material_icon "arrow_back" %> <%= standalone_pass ? t(".back_to_container") : t("shared.actions.back") %>
   <% end %>
 
   <div class="space-y-6 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
@@ -81,7 +83,7 @@
           <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-indigo-600 px-5 font-medium text-white transition-colors hover:bg-indigo-700" do %>
             <%= material_icon "qr_code_2" %> <%= t("movement_passes.new.submit") %>
           <% end %>
-          <%= link_to new_movement_pass_path, class: "flex min-h-12 items-center gap-2 rounded-2xl px-5 font-medium text-slate-600 hover:bg-slate-100" do %>
+          <%= link_to(standalone_pass ? return_path : new_movement_pass_path, class: "flex min-h-12 items-center gap-2 rounded-2xl px-5 font-medium text-slate-600 hover:bg-slate-100") do %>
             <%= material_icon "close" %> <%= t("shared.actions.cancel") %>
           <% end %>
         </div>
@@ -106,30 +108,14 @@
         </section>
       <% end %>
 
-      <% if @containers.any? %>
-        <section>
-          <h2 class="mb-2 flex items-center gap-2 font-semibold text-slate-900"><%= material_icon "inventory_2", classes: "text-indigo-600" %> <%= t(".standalone") %></h2>
-          <ul class="divide-y divide-slate-100 rounded-2xl border border-slate-100">
-            <% @containers.each do |container| %>
-              <li class="flex flex-wrap items-center justify-between gap-3 p-3">
-                <div>
-                  <p class="font-mono font-medium"><%= container.number %></p>
-                  <p class="text-sm text-slate-500"><%= container.client&.name %></p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                  <% MovementPass::MOVEMENT_TYPES.each do |type| %>
-                    <%= link_to t("movement_passes.types.#{type}"), new_movement_pass_path(container_id: container.id, movement_type: type),
-                          class: "flex min-h-12 items-center rounded-2xl border border-slate-200 px-4 text-sm font-medium text-slate-700 transition-all duration-200 ease-out hover:bg-indigo-50 hover:text-indigo-700 active:scale-95" %>
-                  <% end %>
-                </div>
-              </li>
-            <% end %>
-          </ul>
-        </section>
-      <% end %>
-
-      <% if @assignments.none? && @containers.none? %>
+      <% if @assignments.none? %>
         <p class="rounded-2xl bg-slate-50 p-6 text-center text-slate-500"><%= t(".nothing") %></p>
+      <% end %>
+      <% if policy(Container).index? %>
+        <p class="rounded-2xl bg-sky-50 p-4 text-sm text-sky-900">
+          <%= t(".standalone_hint") %>
+          <%= link_to t(".view_containers"), containers_path, class: "ml-1 font-semibold text-sky-800 hover:text-sky-950" %>
+        </p>
       <% end %>
     <% end %>
   </div>

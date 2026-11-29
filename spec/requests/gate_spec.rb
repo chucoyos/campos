@@ -102,6 +102,8 @@ RSpec.describe "Garita", type: :request do
 
   it "registra la salida solo después de la carga física y del segundo escaneo" do
     container.update!(current_yard_slot: slot)
+    YardStorageStartOverride.create!(container: container, created_by: create(:user, :admin),
+                                     started_on: Time.zone.today, reason: "Registro anterior")
     output_pass = create(:movement_pass, :standalone, container:, movement_type: "salida", load_status: nil)
 
     post scan_gate_pass_path, params: { token: output_pass.token }
@@ -134,6 +136,8 @@ RSpec.describe "Garita", type: :request do
 
   it "permite fotos opcionales de salida en el segundo escaneo, adjuntas al movimiento" do
     container.update!(current_yard_slot: slot)
+    YardStorageStartOverride.create!(container: container, created_by: create(:user, :admin),
+                                     started_on: Time.zone.today, reason: "Registro anterior")
     output_pass = create(:movement_pass, :standalone, container:, movement_type: "salida", load_status: nil)
     png = -> { fixture_file_upload(Rails.root.join("public/icon.png"), "image/png") }
 
@@ -185,16 +189,24 @@ RSpec.describe "Garita", type: :request do
     expect(pass.reload.photos.count).to eq(0)
 
     post scan_gate_pass_path, params: { token: pass.token }
+    exit_photo = ActiveStorage::Blob.create_and_upload!(
+      io: StringIO.new(png), filename: "salida.png", content_type: "image/png"
+    )
+    post gate_movement_exit_photos_path(pass), params: { photos: [ exit_photo.signed_id ] }
     post complete_gate_movement_path(pass)
     expect(pass.reload).to be_completado
 
     get container_path(container)
     expect(response.body).to include("Historial de movimientos", "movement_photos_#{movement.id}")
-    movement_details = response.body.match(/<details data-movement-id="#{movement.id}"[^>]*>/).to_s
-    expect(movement_details).not_to match(/\sopen(?:\s|=|>)/)
+    page = Nokogiri::HTML(response.body)
+    movement_details = page.at_css("details[data-movement-id='#{movement.id}']")
+    expect(movement_details["open"]).to be_nil
+    expect(movement_details.text).to include(I18n.t("containers.photos.count", count: 2))
+    expect(movement_details.at_css("turbo-frame[loading='lazy']")).to be_present
+    expect(response.body).not_to include("/containers/#{container.id}/photos?section=")
 
     get container_movement_photos_path(container, movement), headers: { "Turbo-Frame" => "movement_photos_#{movement.id}" }
-    expect(response.body).to include('turbo-frame id="movement_photos_', "evidencia.png")
+    expect(response.body).to include('turbo-frame id="movement_photos_', "evidencia.png", "salida.png")
   end
 
   it "cierra el traspaleo con un segundo escaneo y admite fotos de salida opcionales" do

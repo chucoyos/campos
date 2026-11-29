@@ -46,6 +46,16 @@ RSpec.describe "Users", type: :request do
     it "deletes a user" do
       expect { delete user_path(other) }.to change(User, :count).by(-1)
     end
+
+    it "conserva usuarios responsables de fechas de resguardo auditadas" do
+      container = create(:container, current_yard_slot: create(:yard_slot))
+      creator = create(:user, :admin)
+      YardStorageStartOverride.create!(container: container, created_by: creator, started_on: Time.zone.today, reason: "Registro anterior")
+
+      expect { delete user_path(creator) }.not_to change(User, :count)
+      expect(response).to redirect_to(user_path(creator))
+      expect(flash[:alert]).to eq(I18n.t("flash.users.destroy_restricted"))
+    end
   end
 
   context "as non-admin" do

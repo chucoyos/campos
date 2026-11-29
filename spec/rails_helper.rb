@@ -24,6 +24,7 @@ require 'rspec/rails'
 # require only the support files necessary.
 #
 Rails.root.join("spec/support/xlsx_helper.rb").then { |f| require f }
+Rails.root.join("spec/support/yard_service_catalog.rb").then { |f| require f }
 
 # Ensures that the test database schema matches the current schema file.
 # If there are pending migrations it will invoke `db:test:prepare` to

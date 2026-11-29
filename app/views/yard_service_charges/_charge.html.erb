@@ -1,0 +1,16 @@
+<article class="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="flex min-w-0 items-start gap-3">
+      <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-800"><%= material_icon(charge.kind == "storage" ? "warehouse" : "local_shipping") %></span>
+      <div class="min-w-0">
+        <h3 class="break-words font-semibold text-slate-900"><%= charge.service_name %> · <%= charge.container.number %></h3>
+        <p class="mt-1 text-sm text-slate-600"><%= charge.client.name %> · <%= l(charge.created_at, format: :long) %></p>
+      </div>
+    </div>
+    <p class="rounded-lg bg-emerald-50 px-3 py-2 font-semibold text-emerald-800"><%= number_to_currency(charge.amount, unit: "$") %> <%= charge.currency %></p>
+  </div>
+  <% if charge.kind == "storage" %>
+    <p class="mt-4 flex items-start gap-2 rounded-2xl bg-slate-50 p-3 text-sm text-slate-600"><%= material_icon "calendar_month", classes: "!text-xl text-slate-500" %><span><%= t("yard_service_charges.storage_details", start: l(charge.storage_start_on), finish: l(charge.storage_end_on), days: charge.storage_total_days, grace: charge.storage_grace_days, quantity: charge.quantity, rate: number_to_currency(charge.unit_amount, unit: "$")) %></span></p>
+  <% end %>
+  <p class="mt-3 flex items-start gap-2 text-xs text-slate-500"><%= material_icon "description", classes: "!text-base" %><span><%= t("yard_service_charges.sat_details", product: charge.sat_product_code, unit: charge.sat_unit_code, tax: charge.tax_object) %></span></p>
+</article>

@@ -6,6 +6,7 @@ Rails.application.routes.draw do
       post "users", action: :link_user, as: :link_user
       delete "users/:user_id", action: :unlink_user, as: :unlink_user
     end
+    patch "service_rates/:service_catalog_item_id", to: "client_service_rates#update", as: :service_rate
   end
   resources :yard_areas do
     resources :sections, controller: "yard_area_sections", only: %i[create update destroy] do
@@ -60,6 +61,8 @@ Rails.application.routes.draw do
   get "gate/receipts/:id", to: "general_cargo_receipt_gate#show", as: :general_receipt_gate
   post "gate/receipts/:id", to: "general_cargo_receipt_gate#complete", as: :complete_general_receipt_gate
   resources :cargo_packagings, except: :show
+  resources :service_catalog_items, only: %i[index show new create edit update]
+  resources :yard_service_charges, only: :index
   resources :containers do
     member do
       get :photos
@@ -68,6 +71,7 @@ Rails.application.routes.draw do
       post :zip_photos
       delete "photos/:photo_id", action: :remove_photo, as: :remove_photo
     end
+    resource :yard_storage_start_override, only: :create
   end
   resources :container_assignments, only: %i[index new create] do
     patch :cancel, on: :member

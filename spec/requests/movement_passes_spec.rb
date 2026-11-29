@@ -150,14 +150,61 @@ RSpec.describe "Pases de movimiento", type: :request do
 
     before { sign_in create(:user, :cliente, client: client, carrier: carrier) }
 
-    it "no ofrece contenedores cuyo ciclo ya terminó" do
+    it "preselecciona el estado actual del contenedor en los pases de resguardo" do
+      %w[lleno vacio].each do |status|
+        container.update!(status: status)
+        %w[ingreso salida traspaleo].each do |movement_type|
+          get new_movement_pass_path(container_id: container.id, movement_type: movement_type)
+          page = Nokogiri::HTML(response.body)
+          selected = page.at_css('select[name="movement_pass[load_status]"] option[selected]')
+          expect(selected["value"]).to eq(status)
+        end
+      end
+    end
+
+    it "conserva el estado elegido al corregir errores del pase" do
+      post movement_passes_path, params: { container_id: container.id, movement_type: "ingreso",
+                                          movement_pass: { load_status: "vacio", vehicles_attributes: { "0" => { role: "principal" } } } }
+      expect(response).to have_http_status(:unprocessable_content)
+      selected = Nokogiri::HTML(response.body).at_css('select[name="movement_pass[load_status]"] option[selected]')
+      expect(selected["value"]).to eq("vacio")
+    end
+
+    it "conserva el estado sin especificar al corregir una salida" do
+      post movement_passes_path, params: { container_id: container.id, movement_type: "salida",
+                                          movement_pass: { load_status: "", vehicles_attributes: { "0" => { role: "principal" } } } }
+      expect(response).to have_http_status(:unprocessable_content)
+      options = Nokogiri::HTML(response.body).css('select[name="movement_pass[load_status]"] option')
+      selected = options.find { |option| option["selected"] } || options.first
+      expect(selected["value"]).to eq("")
+    end
+
+    it "remite al detalle para solicitar pases de resguardo y no lista contenedores" do
       kept = container
       closed = create(:container, client: client)
       closed.close_cycle!
 
       get new_movement_pass_path
-      expect(response.body).to include(kept.number)
-      expect(response.body).not_to include(closed.number)
+      expect(response.body).not_to include(kept.number, closed.number)
+      expect(response.body).to include(I18n.t("movement_passes.new.standalone_hint"), containers_path)
+
+      get container_path(kept)
+      %w[ingreso traspaleo].each do |type|
+        link = Nokogiri::HTML(response.body).at_css("a[href='#{new_movement_pass_path(container_id: kept.id, movement_type: type)}']")
+        expect(link).to be_present
+      end
+      expect(Nokogiri::HTML(response.body).at_css("a[href='#{new_movement_pass_path(container_id: kept.id, movement_type: 'salida')}']")).to be_nil
+
+      kept.update!(current_yard_slot: create(:yard_slot))
+      get container_path(kept)
+      page = Nokogiri::HTML(response.body)
+      %w[salida traspaleo].each do |type|
+        expect(page.at_css("a[href='#{new_movement_pass_path(container_id: kept.id, movement_type: type)}']")).to be_present
+      end
+      expect(page.at_css("a[href='#{new_movement_pass_path(container_id: kept.id, movement_type: 'ingreso')}']")).to be_nil
+
+      get container_path(closed)
+      expect(response.body).not_to include(I18n.t("containers.show.movement_passes_hint"))
 
       expect {
         post movement_passes_path, params: { container_id: closed.id, movement_type: "ingreso",
@@ -166,6 +213,13 @@ RSpec.describe "Pases de movimiento", type: :request do
     end
 
     it "solicita ingreso declarando el estado de carga" do
+      get new_movement_pass_path(container_id: container.id, movement_type: "ingreso")
+      page = Nokogiri::HTML(response.body)
+      back = page.css("a").find { |link| link.text.include?(I18n.t("movement_passes.new.back_to_container")) }
+      expect(back["href"]).to eq(container_path(container))
+      cancel = page.css("a").find { |link| link.text.include?(I18n.t("shared.actions.cancel")) }
+      expect(cancel["href"]).to eq(container_path(container))
+
       expect {
         post movement_passes_path, params: { container_id: container.id, movement_type: "ingreso",
                                              movement_pass: { load_status: "vacio", vehicles_attributes: vehicle_params } }
@@ -209,6 +263,15 @@ RSpec.describe "Pases de movimiento", type: :request do
       expect(response).to redirect_to(movement_passes_path)
       expect(flash[:alert]).to eq(I18n.t("movement_passes.new.carrier_required"))
     end
+
+    it "regresa al contenedor con un aviso si intenta solicitar un pase" do
+      owner = create(:client)
+      sign_in create(:user, :cliente, client: owner)
+      container = create(:container, client: owner)
+      get new_movement_pass_path(container_id: container.id, movement_type: "ingreso")
+      expect(response).to redirect_to(container_path(container))
+      expect(flash[:alert]).to eq(I18n.t("movement_passes.new.carrier_required"))
+    end
   end
 
   context "como admin" do
@@ -219,6 +282,14 @@ RSpec.describe "Pases de movimiento", type: :request do
       post movement_passes_path, params: { assignment_id: assignment.id,
                                            movement_pass: { vehicles_attributes: { "0" => vehicle_params["0"].merge(carrier_id: other.id) } } }
       expect(MovementPass.last.vehicle("principal").carrier).to eq(other)
+    end
+
+    it "ofrece los pases en el detalle del contenedor de resguardo, no en uno con MBL" do
+      standalone = create(:container)
+      get container_path(standalone)
+      expect(response.body).to include(I18n.t("containers.show.movement_passes_hint"))
+      get container_path(assignment.container)
+      expect(response.body).not_to include(I18n.t("containers.show.movement_passes_hint"))
     end
   end
 
@@ -241,6 +312,11 @@ RSpec.describe "Pases de movimiento", type: :request do
 
       get new_movement_pass_path
       expect(response).to redirect_to(root_path)
+    end
+
+    it "no ofrece solicitar pases en el detalle del contenedor" do
+      get container_path(create(:container))
+      expect(response.body).not_to include(I18n.t("containers.show.movement_passes_hint"))
     end
   end
 end

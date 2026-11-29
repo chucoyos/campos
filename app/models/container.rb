@@ -21,6 +21,8 @@ class Container < ApplicationRecord
   has_many :cargo_dispatch_instruction_containers, dependent: :restrict_with_error
   has_many :movement_passes, dependent: :restrict_with_error
   has_many :movements, class_name: "ContainerMovement", dependent: :restrict_with_error
+  has_many :yard_service_charges, dependent: :restrict_with_error
+  has_one :yard_storage_start_override, dependent: :restrict_with_error
 
   # Un contenedor cerrado terminó su ciclo (salió del patio); si regresa se crea una instancia nueva.
   scope :active, -> { where(closed_at: nil) }

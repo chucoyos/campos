@@ -51,6 +51,33 @@
     </div>
   </div>
 
+  <section class="mt-6 space-y-3 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
+    <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900">
+      <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-100 text-sky-800"><%= material_icon "price_change" %></span>
+      <%= t("client_service_rates.title") %>
+    </h2>
+    <p class="text-sm text-slate-600"><%= t("client_service_rates.hint") %></p>
+    <% @service_catalog_items.each do |service| %>
+      <% rate = @client_service_rates[service.id] || @client.client_service_rates.build(service_catalog_item: service) %>
+      <%= form_with model: rate, url: client_service_rate_path(@client, service_catalog_item_id: service.id), method: :patch, class: "flex flex-wrap items-end gap-3 rounded-2xl bg-slate-50 p-4" do |f| %>
+        <p class="w-full font-semibold"><%= service.name %> · <%= number_to_currency(service.amount, unit: "$") %> MXN</p>
+        <div class="min-w-32 flex-1">
+          <%= f.label :amount, t("client_service_rates.amount"), class: "mb-1 block text-sm" %>
+          <%= f.number_field :amount, min: 0, step: 0.01, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+        </div>
+        <% if service.storage? %>
+          <div class="min-w-32 flex-1">
+            <%= f.label :grace_days, t("client_service_rates.grace_days"), class: "mb-1 block text-sm" %>
+            <%= f.number_field :grace_days, min: 0, step: 1, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+          </div>
+        <% end %>
+        <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+          <%= material_icon "save" %> <%= t("shared.actions.save") %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </section>
+
   <%= render "shared/related_users", owner: @client, users: @users, linkable_users: @linkable_users,
         role: "cliente", link_path: link_user_client_path(@client),
         unlink_path: ->(user) { unlink_user_client_path(@client, user_id: user.id) },

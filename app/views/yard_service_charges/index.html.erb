@@ -1,0 +1,16 @@
+<div class="mx-auto w-full max-w-5xl">
+  <h1 class="mb-6 flex items-center gap-3 text-2xl font-bold text-slate-900">
+    <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-800"><%= material_icon "receipt_long", classes: "!text-3xl" %></span>
+    <%= t("yard_service_charges.title") %>
+  </h1>
+  <div class="space-y-3">
+    <%= render partial: "charge", collection: @charges, as: :charge %>
+    <% if @charges.empty? %>
+      <div class="rounded-3xl bg-slate-50 p-8 text-center text-slate-600">
+        <%= material_icon "receipt_long", classes: "!text-4xl text-slate-400" %>
+        <p class="mt-2"><%= t("yard_service_charges.empty") %></p>
+      </div>
+    <% end %>
+  </div>
+  <%= render "shared/pagination", pagy: @pagy %>
+</div>

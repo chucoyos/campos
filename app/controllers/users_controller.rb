@@ -42,8 +42,11 @@ class UsersController < ApplicationController
   end
 
   def destroy
-    @user.destroy
-    redirect_to users_path, notice: t("flash.users.destroy")
+    if @user.destroy
+      redirect_to users_path, notice: t("flash.users.destroy")
+    else
+      redirect_to @user, alert: t("flash.users.destroy_restricted")
+    end
   end
 
   private

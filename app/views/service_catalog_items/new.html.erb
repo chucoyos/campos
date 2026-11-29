@@ -1,0 +1,10 @@
+<div class="mx-auto w-full max-w-2xl">
+  <%= link_to service_catalog_items_path, class: "mb-4 inline-flex min-h-12 items-center gap-2 text-sm font-medium text-sky-800 transition-colors hover:text-sky-950" do %>
+    <%= material_icon "arrow_back" %> <%= t("shared.actions.back") %>
+  <% end %>
+  <h1 class="mb-6 flex items-center gap-3 text-2xl font-bold text-slate-900">
+    <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-800"><%= material_icon "add_circle" %></span>
+    <%= t("service_catalog_items.new") %>
+  </h1>
+  <%= render "form" %>
+</div>

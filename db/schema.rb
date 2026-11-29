@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_193000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -250,6 +250,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
     t.index ["name"], name: "index_carriers_on_name"
   end
 
+  create_table "client_service_rates", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "service_catalog_item_id", null: false
+    t.decimal "amount", precision: 12, scale: 2
+    t.integer "grace_days"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "service_catalog_item_id"], name: "index_client_service_rates_unique", unique: true
+    t.index ["client_id"], name: "index_client_service_rates_on_client_id"
+    t.index ["service_catalog_item_id"], name: "index_client_service_rates_on_service_catalog_item_id"
+    t.check_constraint "(amount IS NOT NULL OR grace_days IS NOT NULL) AND (amount IS NULL OR amount >= 0::numeric) AND (grace_days IS NULL OR grace_days >= 0)", name: "client_service_rates_valid"
+  end
+
   create_table "clients", force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -382,8 +395,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
     t.index ["requested_by_id"], name: "index_general_cargo_receipt_passes_on_requested_by_id"
     t.index ["status", "expires_at"], name: "index_general_receipt_passes_on_status_and_expiry"
     t.index ["token"], name: "index_general_cargo_receipt_passes_on_token", unique: true
-    t.check_constraint "status::text = ANY (ARRAY['active'::character varying, 'completed'::character varying, 'cancelled'::character varying, 'expired'::character varying]::text[])", name: "general_cargo_receipt_passes_status_valid"
-    t.check_constraint "unit_type::text = ANY (ARRAY['sencillo'::character varying, 'full'::character varying]::text[])", name: "general_cargo_receipt_passes_unit_type_valid"
+    t.check_constraint "status::text = ANY (ARRAY['active'::character varying::text, 'completed'::character varying::text, 'cancelled'::character varying::text, 'expired'::character varying::text])", name: "general_cargo_receipt_passes_status_valid"
+    t.check_constraint "unit_type::text = ANY (ARRAY['sencillo'::character varying::text, 'full'::character varying::text])", name: "general_cargo_receipt_passes_unit_type_valid"
   end
 
   create_table "general_cargo_receipts", force: :cascade do |t|
@@ -396,7 +409,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
     t.datetime "updated_at", null: false
     t.index ["cargo_manifest_id"], name: "index_general_cargo_receipts_on_cargo_manifest_id", unique: true
     t.index ["confirmed_by_id"], name: "index_general_cargo_receipts_on_confirmed_by_id"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'in_yard'::character varying, 'confirmed'::character varying, 'completed'::character varying]::text[])", name: "general_cargo_receipts_status_valid"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'in_yard'::character varying::text, 'confirmed'::character varying::text, 'completed'::character varying::text])", name: "general_cargo_receipts_status_valid"
   end
 
   create_table "master_bls", force: :cascade do |t|
@@ -495,6 +508,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
     t.index ["movement_plan_id"], name: "index_rehandling_requests_on_movement_plan_id", unique: true
     t.index ["status"], name: "index_rehandling_requests_on_status"
     t.check_constraint "status::text = ANY (ARRAY['pendiente'::character varying::text, 'completada'::character varying::text, 'cancelada'::character varying::text])", name: "rehandling_requests_status_valid"
+  end
+
+  create_table "service_catalog_items", force: :cascade do |t|
+    t.string "code", null: false
+    t.string "name", null: false
+    t.string "kind"
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.string "currency", default: "MXN", null: false
+    t.boolean "active", default: true, null: false
+    t.string "sat_product_code", default: "81141601", null: false
+    t.string "sat_unit_code", default: "E48", null: false
+    t.string "tax_object", default: "02", null: false
+    t.integer "grace_days"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_service_catalog_items_on_code", unique: true
+    t.index ["kind"], name: "index_service_catalog_items_on_kind", unique: true, where: "(kind IS NOT NULL)"
+    t.check_constraint "amount >= 0::numeric AND currency::text = 'MXN'::text", name: "service_catalog_amount_currency"
+    t.check_constraint "kind IS NULL OR (kind::text = ANY (ARRAY['truck_to_yard'::character varying, 'yard_to_truck'::character varying, 'truck_to_truck'::character varying, 'rehandle'::character varying, 'storage'::character varying]::text[]))", name: "service_catalog_kind"
+    t.check_constraint "kind::text = 'storage'::text AND grace_days IS NOT NULL AND grace_days >= 0 OR kind::text IS DISTINCT FROM 'storage'::text AND grace_days IS NULL", name: "service_catalog_grace_days"
+    t.check_constraint "sat_product_code::text = '81141601'::text AND sat_unit_code::text = 'E48'::text AND (tax_object::text = ANY (ARRAY['01'::character varying, '02'::character varying]::text[]))", name: "service_catalog_sat_codes"
   end
 
   create_table "users", force: :cascade do |t|
@@ -621,6 +655,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
     t.check_constraint "bays > 0 AND rows >= 1 AND rows <= 26 AND levels > 0", name: "yard_blocks_dimensions_positive"
   end
 
+  create_table "yard_service_charges", force: :cascade do |t|
+    t.bigint "container_movement_id", null: false
+    t.bigint "container_id", null: false
+    t.bigint "client_id", null: false
+    t.bigint "service_catalog_item_id", null: false
+    t.bigint "yard_storage_start_override_id"
+    t.bigint "storage_entry_movement_id"
+    t.string "service_code", null: false
+    t.string "service_name", null: false
+    t.string "kind", null: false
+    t.string "currency", null: false
+    t.string "sat_product_code", null: false
+    t.string "sat_unit_code", null: false
+    t.string "tax_object", null: false
+    t.decimal "unit_amount", precision: 12, scale: 2, null: false
+    t.integer "quantity", null: false
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.date "storage_start_on"
+    t.date "storage_end_on"
+    t.integer "storage_total_days"
+    t.integer "storage_grace_days"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_yard_service_charges_on_client_id"
+    t.index ["container_id"], name: "index_yard_service_charges_on_container_id"
+    t.index ["container_movement_id", "kind"], name: "index_yard_service_charges_on_movement_and_kind", unique: true
+    t.index ["service_catalog_item_id"], name: "index_yard_service_charges_on_service_catalog_item_id"
+    t.index ["storage_entry_movement_id"], name: "index_yard_service_charges_on_storage_entry_movement_id"
+    t.index ["yard_storage_start_override_id"], name: "index_yard_service_charges_on_yard_storage_start_override_id"
+    t.check_constraint "kind::text = 'storage'::text AND storage_start_on IS NOT NULL AND storage_end_on IS NOT NULL AND storage_total_days IS NOT NULL AND storage_total_days > 0 AND storage_grace_days IS NOT NULL AND storage_grace_days >= 0 AND ((storage_entry_movement_id IS NOT NULL)::integer + (yard_storage_start_override_id IS NOT NULL)::integer) = 1 OR kind::text <> 'storage'::text AND storage_start_on IS NULL AND storage_end_on IS NULL AND storage_total_days IS NULL AND storage_grace_days IS NULL AND yard_storage_start_override_id IS NULL AND storage_entry_movement_id IS NULL", name: "yard_service_charges_storage_details"
+    t.check_constraint "unit_amount >= 0::numeric AND amount >= 0::numeric AND quantity > 0", name: "yard_service_charges_amounts"
+  end
+
   create_table "yard_slots", force: :cascade do |t|
     t.bigint "yard_block_id", null: false
     t.integer "bay", null: false
@@ -636,6 +703,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
     t.index ["yard_block_id", "bay", "row", "level"], name: "index_yard_slots_on_position", unique: true
     t.index ["yard_block_id"], name: "index_yard_slots_on_yard_block_id"
     t.check_constraint "bay > 0 AND level > 0 AND \"row\"::text ~ '^[A-Z]$'::text", name: "yard_slots_position_valid"
+  end
+
+  create_table "yard_storage_start_overrides", force: :cascade do |t|
+    t.bigint "container_id", null: false
+    t.bigint "created_by_id", null: false
+    t.date "started_on", null: false
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["container_id"], name: "index_yard_storage_start_overrides_on_container_id", unique: true
+    t.index ["created_by_id"], name: "index_yard_storage_start_overrides_on_created_by_id"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
@@ -672,6 +750,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
   add_foreign_key "cargo_manifest_events", "users", on_delete: :nullify
   add_foreign_key "cargo_manifests", "clients"
   add_foreign_key "cargo_manifests", "containers"
+  add_foreign_key "client_service_rates", "clients"
+  add_foreign_key "client_service_rates", "service_catalog_items"
   add_foreign_key "container_assignments", "carriers"
   add_foreign_key "container_assignments", "containers"
   add_foreign_key "container_assignments", "users", column: "assigned_by_id", on_delete: :nullify
@@ -734,6 +814,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_160000) do
   add_foreign_key "yard_area_sections", "yard_areas"
   add_foreign_key "yard_areas", "clients"
   add_foreign_key "yard_areas", "yard_blocks"
+  add_foreign_key "yard_service_charges", "clients"
+  add_foreign_key "yard_service_charges", "container_movements"
+  add_foreign_key "yard_service_charges", "container_movements", column: "storage_entry_movement_id"
+  add_foreign_key "yard_service_charges", "containers"
+  add_foreign_key "yard_service_charges", "service_catalog_items"
+  add_foreign_key "yard_service_charges", "yard_storage_start_overrides"
   add_foreign_key "yard_slots", "yard_area_sections", on_delete: :nullify
   add_foreign_key "yard_slots", "yard_blocks"
+  add_foreign_key "yard_storage_start_overrides", "containers"
+  add_foreign_key "yard_storage_start_overrides", "users", column: "created_by_id"
 end

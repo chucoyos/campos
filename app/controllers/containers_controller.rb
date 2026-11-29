@@ -11,11 +11,16 @@ class ContainersController < ApplicationController
   end
 
   def show
-    @photo_counts = policy(@container).photos? ? ActiveStorage::Attachment.where(record: @container).group(:name).count : {}
+    if @container.with_master_bl? && policy(@container).photos?
+      @photo_counts = ActiveStorage::Attachment.where(record: @container).group(:name).count
+    end
     @movements = @container.movements.includes(
       :from_yard_slot, :to_yard_slot, :user, :photos_attachments, :exit_photos_attachments, movement_pass: { vehicles: :carrier }
     ).order(created_at: :desc)
     load_container_cargo
+    if policy(YardServiceCharge).index?
+      @yard_service_charges = policy_scope(YardServiceCharge).where(container: @container).order(created_at: :desc)
+    end
   end
 
   def new

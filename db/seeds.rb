@@ -13,3 +13,5 @@ User.find_or_create_by!(email: ENV.fetch("ADMIN_EMAIL", "admin@mail.com")) do |u
   user.password = ENV.fetch("ADMIN_PASSWORD", "admin123")
   user.role = "admin"
 end
+
+ServiceCatalogItem.install_defaults!

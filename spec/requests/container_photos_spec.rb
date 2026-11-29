@@ -12,6 +12,17 @@ RSpec.describe "Fotografías del contenedor", type: :request do
 
   before { sign_in user }
 
+  it "muestra el historial vacío en resguardo sin secciones de desconsolidación ni eliminar fotos existentes" do
+    standalone = create(:container)
+    standalone.opening_photos.attach(blob)
+
+    get container_path(standalone)
+
+    expect(response.body).to include(I18n.t("containers.show.movement_history"), I18n.t("containers.show.movement_empty"))
+    expect(response.body).not_to include("/containers/#{standalone.id}/photos?section=", 'data-photo-upload-target="submit"')
+    expect(standalone.reload.opening_photos.count).to eq(1)
+  end
+
   it "muestra las tres secciones colapsadas con carga diferida" do
     get container_path(container)
 

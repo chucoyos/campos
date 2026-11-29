@@ -155,6 +155,8 @@ RSpec.describe GateMovementService do
 
     it "registra la salida y libera la posición en patio" do
       container.update!(current_yard_slot: slot)
+      YardStorageStartOverride.create!(container: container, created_by: create(:user, :admin),
+                                       started_on: Time.zone.today, reason: "Registro anterior")
       exit_pass = create(:movement_pass, :standalone, container: container, movement_type: "salida", load_status: nil)
 
       exit_container(exit_pass)

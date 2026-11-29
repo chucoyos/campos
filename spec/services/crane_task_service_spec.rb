@@ -31,6 +31,8 @@ RSpec.describe CraneTaskService do
   it "cierra el ciclo del contenedor al completar su salida" do
     exit_pass = create(:movement_pass, :standalone, container: container, movement_type: "salida")
     container.update!(current_yard_slot: slot)
+    YardStorageStartOverride.create!(container: container, created_by: create(:user, :admin),
+                                     started_on: Time.zone.today, reason: "Registro anterior")
     order = create(:work_order, container:, movement_pass: exit_pass, movement_type: "salida", from_yard_slot: slot)
 
     described_class.complete(work_order: order, user: crane_user)

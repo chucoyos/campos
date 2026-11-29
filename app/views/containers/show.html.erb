@@ -67,6 +67,57 @@
     <% end %>
   </div>
 
+  <% if !@container.with_master_bl? && !@container.closed? && policy(MovementPass.new(container: @container)).create? %>
+    <section class="mt-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
+      <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900">
+        <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><%= material_icon "qr_code_2" %></span>
+        <%= t("containers.show.movement_passes") %>
+      </h2>
+      <p class="mt-2 text-sm text-slate-600"><%= t("containers.show.movement_passes_hint") %></p>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <% types = @container.current_yard_slot_id.present? ? { "salida" => "logout", "traspaleo" => "swap_horiz" } : { "ingreso" => "move_to_inbox", "traspaleo" => "swap_horiz" } %>
+        <% types.each do |type, icon| %>
+          <%= link_to new_movement_pass_path(container_id: @container.id, movement_type: type),
+                class: "inline-flex min-h-12 items-center gap-2 rounded-full border border-indigo-200 px-5 text-sm font-medium text-indigo-700 transition-all duration-200 ease-out hover:bg-indigo-50 active:scale-95" do %>
+            <%= material_icon icon %> <%= t("movement_passes.types.#{type}") %>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <% if policy(YardStorageStartOverride).create? && !@container.with_master_bl? && !@container.closed? && @container.current_yard_slot_id.present? && !@container.movements.where(movement_type: "ingreso").exists? && !@container.yard_storage_start_override %>
+    <section class="mt-6 rounded-3xl border border-amber-200 bg-amber-50 p-6">
+      <h2 class="flex items-center gap-2 text-lg font-bold"><%= material_icon "event_note" %> <%= t("yard_storage_start_overrides.title") %></h2>
+      <p class="mt-1 text-sm"><%= t("yard_storage_start_overrides.hint") %></p>
+      <%= form_with model: YardStorageStartOverride.new, url: container_yard_storage_start_override_path(@container), class: "mt-4 space-y-3" do |f| %>
+        <%= f.label :started_on, t("yard_storage_start_overrides.date"), class: "block text-sm font-medium" %>
+        <%= f.date_field :started_on, max: Time.zone.today, required: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+        <%= f.label :reason, t("yard_storage_start_overrides.reason"), class: "block text-sm font-medium" %>
+        <%= f.text_area :reason, required: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+        <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+          <%= material_icon "save" %> <%= t("shared.actions.save") %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if policy(YardStorageStartOverride).create? && @container.yard_storage_start_override %>
+    <% override = @container.yard_storage_start_override %>
+    <section class="mt-6 rounded-3xl border border-slate-100 bg-white p-6">
+      <h2 class="flex items-center gap-2 text-lg font-bold"><%= material_icon "event_note", classes: "text-sky-800" %> <%= t("yard_storage_start_overrides.title") %></h2>
+      <p class="mt-2 text-sm"><%= l(override.started_on) %> · <%= override.reason %></p>
+      <p class="text-sm text-slate-500"><%= t("yard_storage_start_overrides.audit", user: override.created_by.email, date: l(override.created_at, format: :long)) %></p>
+    </section>
+  <% end %>
+
+  <% if @yard_service_charges&.any? %>
+    <section class="mt-6 space-y-3 rounded-3xl border border-slate-100 bg-white p-6">
+      <h2 class="flex items-center gap-2 text-lg font-bold"><%= material_icon "receipt_long", classes: "text-sky-800" %> <%= t("yard_service_charges.title") %></h2>
+      <%= render partial: "yard_service_charges/charge", collection: @yard_service_charges, as: :charge %>
+    </section>
+  <% end %>
+
   <% if @cargo_manifest %>
     <div class="mt-6">
       <%= render "cargo_manifests/items", manifest: @cargo_manifest, items: @cargo_items, new_item: @new_cargo_item, packagings: @active_packagings %>
@@ -83,7 +134,7 @@
     </section>
   <% end %>
 
-  <% if policy(@container).photos? %>
+  <% if @container.with_master_bl? && policy(@container).photos? %>
   <section class="mt-6 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
     <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900">
       <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
@@ -102,17 +153,21 @@
   </section>
   <% end %>
 
-  <% if @movements.any? %>
+  <% if @movements.any? || !@container.with_master_bl? %>
     <section class="mt-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-8">
       <h2 class="mb-4 flex items-center gap-3 text-lg font-bold text-slate-900">
         <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><%= material_icon "history" %></span>
         <%= t(".movement_history") %>
       </h2>
-      <div class="space-y-3">
-        <% @movements.each do |movement| %>
-          <%= render "movement_section", movement: movement %>
-        <% end %>
-      </div>
+      <% if @movements.any? %>
+        <div class="space-y-3">
+          <% @movements.each do |movement| %>
+            <%= render "movement_section", movement: movement %>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500"><%= t(".movement_empty") %></p>
+      <% end %>
     </section>
   <% end %>
 </div>

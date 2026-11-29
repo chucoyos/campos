@@ -7,6 +7,7 @@ class User < ApplicationRecord
 
   belongs_to :client, optional: true
   belongs_to :carrier, optional: true
+  has_many :yard_storage_start_overrides, foreign_key: :created_by_id, dependent: :restrict_with_error, inverse_of: :created_by
 
   normalizes :email, with: ->(email) { email.strip.downcase }
 

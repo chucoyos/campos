@@ -1,4 +1,62 @@
 es:
+  service_catalog_items:
+    title: "Catálogo de servicios"
+    new: "Nuevo servicio"
+    edit: "Editar servicio"
+    details: "Detalle del servicio"
+    description: "Administra los servicios y tarifas globales del patio."
+    empty: "No hay servicios en el catálogo."
+    errors_title: "Revisa los datos del servicio"
+    general_data: "Información del servicio"
+    sat_data: "Datos fiscales SAT"
+    status: "Estado"
+    pricing_hint: "Tarifa global; los clientes pueden tener tarifas especiales."
+    no_automatic_movement: "Servicio sin movimiento automático"
+    kinds:
+      truck_to_yard: "Camión a piso"
+      yard_to_truck: "Piso a camión"
+      truck_to_truck: "Camión a camión"
+      rehandle: "Reacomodo"
+      storage: "Almacenaje"
+    active: "Activo"
+    inactive: "Inactivo"
+    day: "día"
+    fields:
+      code: "Código"
+      name: "Nombre"
+      amount: "Monto"
+      currency: "Moneda"
+      active: "Activo"
+      grace_days: "Días de gracia globales"
+      kind: "Movimiento asociado"
+      sat_product_code: "Clave producto/servicio SAT"
+      sat_unit_code: "Clave unidad SAT"
+      tax_object: "Objeto de impuestos"
+    tax_objects:
+      "01": "01 — No objeto de impuestos"
+      "02": "02 — Sí objeto de impuestos"
+  client_service_rates:
+    title: "Tarifas especiales"
+    hint: "Deja un campo vacío para aplicar el valor global."
+    amount: "Monto especial (MXN)"
+    grace_days: "Días de gracia especiales"
+  yard_storage_start_overrides:
+    title: "Fecha inicial de resguardo"
+    hint: "No hay un ingreso registrado. Administración debe indicar y justificar la fecha para calcular el almacenaje."
+    date: "Fecha inicial"
+    reason: "Motivo"
+    audit: "Registrada por %{user} el %{date}."
+  yard_service_charges:
+    title: "Servicios de resguardo"
+    empty: "No hay servicios registrados."
+    storage_details: "%{start} a %{finish}: %{days} días, %{grace} de gracia, %{quantity} cobrables × %{rate} MXN."
+    sat_details: "SAT: %{product} · Unidad: %{unit} · Objeto de impuestos: %{tax}"
+    errors:
+      missing_client: "El contenedor no tiene un cliente configurado. Contacta a administración."
+      missing_configuration: "Falta configurar un servicio activo o su tarifa. Contacta a administración."
+      missing_storage_start: "Falta la fecha inicial de resguardo. Contacta a administración."
+      invalid_storage_start: "La fecha inicial de resguardo es posterior a la salida. Contacta a administración."
+      amount_exceeded: "El importe excede el límite permitido. Contacta a administración."
   general_receipts:
     title: "Recepción de carga general"
     pass_title: "Pase de ingreso de carga general"
@@ -44,6 +102,12 @@ es:
       cancelled: "Cancelado"
       expired: "Vencido"
     flash:
+      service_catalog_items:
+        saved: "Servicio guardado."
+      client_service_rates:
+        saved: "Tarifa especial guardada."
+      yard_storage_start_overrides:
+        saved: "Fecha inicial registrada."
       issued: "Pase de ingreso emitido."
       cancelled: "Pase cancelado."
       entered: "Ingreso registrado; la recepción está disponible para Montacargas."
@@ -437,6 +501,7 @@ es:
       create: "Usuario creado."
       update: "Usuario actualizado."
       destroy: "Usuario eliminado."
+      destroy_restricted: "No se puede eliminar el usuario porque tiene registros auditados asociados."
   filters:
     number: "Número"
     master_bl: "MBL"
@@ -588,9 +653,12 @@ es:
       number_title: "Debe tener 4 letras seguidas de 7 números (ej. MSKU1234567)."
     show:
       cycle_closed: "Ciclo cerrado · %{date}"
+      movement_passes: "Solicitar pase de movimiento"
+      movement_passes_hint: "Elige el movimiento para generar el pase de este contenedor."
       photos_title: "Fotografías"
       photos_hint: "Evidencia fotográfica por etapa. Se cargan al abrir cada sección."
       movement_history: "Historial de movimientos"
+      movement_empty: "Este contenedor aún no tiene movimientos registrados."
       no_master_bl: "Sin MBL"
       cargo_empty: "Este contenedor aún no tiene un registro de mercancía."
       cargo_start: "Registrar mercancía"
@@ -1245,7 +1313,7 @@ es:
           - icon: "add_circle"
             title: "1. Solicitar el pase"
             steps:
-              - "Pulsa «Nueva solicitud» y elige tu asignación pendiente o un contenedor de resguardo."
+              - "Para resguardo, abre el detalle del contenedor y elige el movimiento. Para un MBL, pulsa «Nueva solicitud» y elige la asignación pendiente."
               - "Captura operador, placas, tipo de unidad y, si quieres, el número económico."
               - "En un traspaleo captura también los datos del camión de destino."
           - icon: "picture_as_pdf"
@@ -1274,9 +1342,11 @@ es:
       title: "Solicitar pase"
       subtitle: "Captura los datos del transporte para emitir el pase con QR."
       assigned: "Asignaciones pendientes"
-      standalone: "Contenedores de resguardo"
       request: "Solicitar"
-      nothing: "No hay contenedores disponibles para solicitar un pase."
+      nothing: "No hay asignaciones pendientes para solicitar un pase."
+      standalone_hint: "Para solicitar un pase de resguardo, abre el detalle del contenedor."
+      view_containers: "Ver contenedores"
+      back_to_container: "Volver al contenedor"
       unit_prompt: "Selecciona el tipo"
       carrier_prompt: "Selecciona un transportista"
       carrier_required: "Tu usuario necesita un transportista vinculado para solicitar pases. Pide al administrador que lo asigne."
@@ -1518,6 +1588,10 @@ es:
         submit: "Cambiar contraseña"
   activerecord:
     models:
+      service_catalog_item: "Servicio"
+      client_service_rate: "Tarifa especial"
+      yard_storage_start_override: "Fecha inicial de resguardo"
+      yard_service_charge: "Servicio de resguardo"
       yard_block:
         one: "Bloque"
         other: "Bloques"
@@ -1595,8 +1669,32 @@ es:
         other: "Vehículos"
     errors:
       models:
+        service_catalog_item:
+          attributes:
+            kind:
+              immutable: "no puede cambiarse"
+        yard_storage_start_override:
+          attributes:
+            base:
+              immutable: "La fecha auditada no se puede modificar ni eliminar."
         movement_pass:
           attributes:
+            service_catalog_item:
+              code: "Código"
+              name: "Nombre"
+              amount: "Monto"
+              currency: "Moneda"
+              grace_days: "Días de gracia"
+              sat_product_code: "Clave producto/servicio SAT"
+              sat_unit_code: "Clave unidad SAT"
+              tax_object: "Objeto de impuestos"
+            client_service_rate:
+              amount: "Monto"
+              grace_days: "Días de gracia"
+            yard_storage_start_override:
+              started_on: "Fecha inicial"
+              reason: "Motivo"
+              container: "Contenedor"
             container_id:
               taken: "ya tiene un pase vigente para este movimiento"
             container:

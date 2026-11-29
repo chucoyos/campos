@@ -7,6 +7,7 @@ class ContainerMovement < ApplicationRecord
   belongs_to :from_yard_slot, class_name: "YardSlot", optional: true
   belongs_to :to_yard_slot, class_name: "YardSlot", optional: true
   belongs_to :user, optional: true
+  has_many :yard_service_charges, dependent: :restrict_with_error
   has_many_attached :photos
   has_many_attached :exit_photos
 

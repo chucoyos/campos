@@ -150,12 +150,13 @@ class CraneTaskService
       load_status: @pass&.load_status,
       created_at: Time.current
     )
-    return movement unless @pass&.photos&.attached?
-
-    @pass.photos.blobs.each do |blob|
-      ActiveStorage::Attachment.create!(name: "photos", record: movement, blob:)
+    if @pass&.photos&.attached?
+      @pass.photos.blobs.each do |blob|
+        ActiveStorage::Attachment.create!(name: "photos", record: movement, blob:)
+      end
+      @pass.photos.detach
     end
-    @pass.photos.detach
+    YardServiceChargeGenerator.call(movement: movement, work_order: @work_order)
     movement
   end
 

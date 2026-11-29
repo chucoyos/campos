@@ -5,6 +5,8 @@ class Client < ApplicationRecord
   has_many :containers, dependent: :restrict_with_error
   has_many :master_bls, dependent: :restrict_with_error
   has_many :cargo_manifests, dependent: :restrict_with_error
+  has_many :client_service_rates, dependent: :restrict_with_error
+  has_many :yard_service_charges, dependent: :restrict_with_error
 
   COLOR_FORMAT = /\A#\h{6}\z/
 

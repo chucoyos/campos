@@ -14,6 +14,8 @@ RSpec.describe RehandlingRequestService do
 
   it "crea solicitud al entrar el camión, mueve bloqueadores de arriba hacia abajo y carga el objetivo" do
     blocker
+    YardStorageStartOverride.create!(container: target, created_by: create(:user, :admin),
+                                     started_on: Time.zone.today, reason: "Registro anterior")
     top_slot = create(:yard_slot, yard_block: block, bay: 1, row: "A", level: 3)
     top_container = create(:container, current_yard_slot: top_slot)
     GateMovementService.call(pass:, user: security_user)
@@ -26,6 +28,7 @@ RSpec.describe RehandlingRequestService do
     expect(pass.entered_at).to be_present
 
     CraneTaskService.complete(work_order: first_order, user: crane_user)
+    expect(top_container.yard_service_charges).to be_empty
     second_order = request.work_orders.find_by!(status: "pendiente")
     expect(second_order).to have_attributes(container: blocker, movement_type: "reacomodo", from_yard_slot: blocker_slot)
     expect(GateMovementService.available_slots(blocker, except_work_order_id: second_order.id))
@@ -33,6 +36,7 @@ RSpec.describe RehandlingRequestService do
     expect(second_order.to_yard_slot).not_to eq(blocker_slot)
 
     CraneTaskService.complete(work_order: second_order, user: crane_user)
+    expect(blocker.yard_service_charges).to be_empty
     load_order = WorkOrder.find_by!(movement_pass: pass, status: "pendiente")
     expect(load_order).to have_attributes(movement_type: "salida", container: target, rehandling_request: request)
 
