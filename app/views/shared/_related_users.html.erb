@@ -42,10 +42,26 @@
   <% end %>
 
   <% if linkable_users.any? %>
-    <%= form_with url: link_path, method: :post, class: "mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-slate-50 p-3" do |f| %>
+    <div class="mt-4 flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
+      <%= material_icon "warning", classes: "shrink-0 text-amber-700" %>
+      <div class="space-y-2">
+        <p><%= t("shared.related_users.link_warning") %></p>
+        <p><%= t("shared.related_users.charges_role_hint") %></p>
+      </div>
+    </div>
+    <% link_options = linkable_users.map do |user|
+         other = owner.is_a?(Client) ? user.carrier : user.client
+         affiliation = other ? t("shared.related_users.affiliation", type: other.class.model_name.human, name: other.name) : t("shared.related_users.no_affiliation")
+         confirmation = t("shared.related_users.confirm_link", email: user.email, role: t("users.roles.#{user.role}"),
+           entity_type: owner.class.model_name.human, entity: owner.name, affiliation: affiliation)
+         [user.email, user.id, { data: { confirmation: confirmation } }]
+       end %>
+    <%= form_with url: link_path, method: :post, class: "mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-slate-50 p-3",
+          data: { controller: "related-user-link", turbo_confirm: t("shared.related_users.confirm_link_generic") } do |f| %>
       <%= f.label :user_id, t("shared.related_users.link_prompt"), class: "sr-only" %>
-      <%= f.collection_select :user_id, linkable_users, :id, :email, { prompt: t("shared.related_users.link_prompt") },
-            class: "min-h-12 flex-1 rounded-2xl border border-slate-200 bg-white p-3 focus:border-indigo-500 focus:outline-none" %>
+      <%= f.select :user_id, link_options, { prompt: t("shared.related_users.link_prompt") },
+            required: true, class: "min-h-12 min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white p-3 focus:border-indigo-500 focus:outline-none",
+            data: { related_user_link_target: "user", action: "change->related-user-link#update" } %>
       <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-indigo-50 px-4 font-medium text-indigo-700 transition-all duration-200 ease-out hover:bg-indigo-100 active:scale-95" do %>
         <%= material_icon "link" %> <%= t("shared.related_users.link") %>
       <% end %>
