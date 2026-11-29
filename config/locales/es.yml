@@ -875,6 +875,8 @@ es:
       container_hint: "Solo se listan contenedores con MBL que aún no tienen registro de mercancía. Lo habitual es registrarla desde el detalle del contenedor."
     show:
       general_cargo: "Carga general"
+      stage_photos_title: "Fotografías por etapa"
+      stage_photos_hint: "Evidencia opcional de apertura, desconsolidación y vacío."
       confirm_destroy: "¿Eliminar este registro y sus mercancías?"
       items_title: "Mercancía capturada"
       items_empty: "Aún no se han capturado mercancías."
@@ -1718,6 +1720,12 @@ es:
           attributes:
             container:
               wrong_client: "debe pertenecer a un MBL del mismo cliente"
+            opening_photos: &general_cargo_photo_errors
+              invalid: "solo están disponibles para carga general"
+              invalid_type: "%{filename} debe ser una imagen JPG, PNG o WebP"
+              too_large: "%{filename} no puede pesar más de %{max} MB"
+            deconsolidation_photos: *general_cargo_photo_errors
+            empty_photos: *general_cargo_photo_errors
             base:
               cannot_confirm: "agrega al menos una mercancía y deja el registro en borrador antes de confirmarlo"
         cargo_item:

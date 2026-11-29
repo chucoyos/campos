@@ -6,6 +6,9 @@ class CargoManifest < ApplicationRecord
   has_many :cargo_items, dependent: :destroy
   has_many :events, class_name: "CargoManifestEvent", dependent: :delete_all
   has_one :general_cargo_receipt, dependent: :restrict_with_error
+  has_many_attached :opening_photos
+  has_many_attached :deconsolidation_photos
+  has_many_attached :empty_photos
 
   aasm column: :status, whiny_persistence: true do
     state :draft, initial: true
@@ -23,6 +26,7 @@ class CargoManifest < ApplicationRecord
 
   validates :container_id, uniqueness: true, allow_nil: true
   validate :container_matches_client
+  validate :general_stage_photos
 
   scope :with_items_count, -> {
     select("cargo_manifests.*, (SELECT COUNT(*) FROM cargo_items WHERE cargo_items.cargo_manifest_id = cargo_manifests.id) AS items_count")
@@ -39,6 +43,19 @@ class CargoManifest < ApplicationRecord
   def confirm_by!(user) = fire_locked(:confirm!, user)
 
   def reopen_by!(user) = fire_locked(:reopen!, user)
+
+  def stage_photos_zip_name(section, photos)
+    digest = Digest::SHA256.hexdigest(photos.map(&:id).sort.join(","))
+    "carga-general-#{id}-#{section}-#{digest}.zip"
+  end
+
+  def ready_stage_photos_zip(section)
+    photos = public_send(:"#{section}_photos_attachments").order(:id).to_a
+    return if photos.empty?
+
+    ActiveStorage::Blob.where(filename: stage_photos_zip_name(section, photos), content_type: "application/zip")
+      .where(created_at: ContainerPhotosZipJob::LINK_TTL.ago..).order(created_at: :desc).first
+  end
 
   private
 
@@ -63,5 +80,19 @@ class CargoManifest < ApplicationRecord
     return unless container
 
     errors.add(:container, :wrong_client) unless container.master_bl&.client_id == client_id
+  end
+
+  def general_stage_photos
+    Container::PHOTO_SECTIONS.each do |section|
+      attribute = :"#{section}_photos"
+      next unless attachment_changes.key?(attribute.to_s) || will_save_change_to_container_id? || association(:container).target&.new_record?
+
+      photos = public_send(attribute)
+      errors.add(attribute, :invalid) if container.present? && photos.attached?
+      photos.each do |photo|
+        errors.add(attribute, :invalid_type, filename: photo.filename) unless Container::PHOTO_CONTENT_TYPES.include?(photo.blob.content_type)
+        errors.add(attribute, :too_large, filename: photo.filename, max: Container::PHOTO_MAX_SIZE / 1.megabyte) if photo.blob.byte_size > Container::PHOTO_MAX_SIZE
+      end
+    end
   end
 end

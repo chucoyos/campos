@@ -37,6 +37,12 @@ Rails.application.routes.draw do
       post :import
       patch :confirm
       patch :reopen
+      get "stage_photos/:section", to: "cargo_manifest_photos#index", as: :stage_photos
+      post "stage_photos/:section", to: "cargo_manifest_photos#create"
+      delete "stage_photos/:section", to: "cargo_manifest_photos#destroy_all"
+      post "stage_photos/:section/zip", to: "cargo_manifest_photos#zip", as: :zip_stage_photos
+      get "stage_photos/:section/:photo_id", to: "cargo_manifest_photos#show", as: :stage_photo
+      delete "stage_photos/:section/:photo_id", to: "cargo_manifest_photos#destroy"
     end
     resources :cargo_items, only: %i[show create update destroy]
   end

@@ -102,6 +102,8 @@ El catálogo inicial de embalajes distingue unidades individuales (pallet y roll
 
 Los registros pueden capturarse manualmente o importarse desde Excel de forma transaccional. Al confirmar la captura, sus líneas quedan bloqueadas para edición. El ciclo `draft → confirmed` se gestiona con AASM; un administrador puede reabrir la captura mientras no tenga historial de reservas, despacho o una recepción de carga general. Cada confirmación y reapertura se registra en `cargo_manifest_events` (usuario, fecha, estado origen y destino, inmutable) y el historial solo lo ve el administrador.
 
+Las capturas de carga general, incluidas las históricas sin recepción, disponen de fotografías opcionales de apertura, desconsolidación y vacío en su detalle. Administración puede agregarlas o eliminarlas en cualquier estado; administración, Seguridad y el cliente titular pueden consultarlas y descargar cada sección en ZIP. Estas fotografías son independientes de las fotos de ingreso y salida de Garita y no bloquean el proceso.
+
 ### Ingreso de carga general
 
 Cada captura confirmada de carga general corresponde a un camión. El cliente titular o administración emite un pase con operador, placas y tipo de unidad; el número económico es opcional. El PDF contiene un QR para Garita y tiene vigencia de 48 horas hasta el ingreso; después no vence por tiempo. Antes del ingreso se puede cancelar o reemplazar un pase vencido. Garita confirma la entrada y puede adjuntar fotos opcionales; entonces la recepción aparece en una cola independiente de Montacargas, sin generar una tarea de Grúa ni requerir contenedor.

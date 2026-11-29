@@ -41,7 +41,11 @@ class CargoManifestsController < ApplicationController
 
   def update
     authorize @cargo_manifest, :update?
-    if @cargo_manifest.update(cargo_manifest_params)
+    updated = @cargo_manifest.with_lock do
+      authorize @cargo_manifest, :update?
+      @cargo_manifest.update(cargo_manifest_params)
+    end
+    if updated
       redirect_to @cargo_manifest, notice: t("flash.cargo_manifests.update")
     else
       load_form_options

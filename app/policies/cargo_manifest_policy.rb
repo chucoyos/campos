@@ -9,6 +9,8 @@ class CargoManifestPolicy < ApplicationPolicy
   def history? = user&.admin?
   def template? = show?
   def import? = update?
+  def stage_photos? = record.is_a?(CargoManifest) && record.general_cargo? && show?
+  def manage_stage_photos? = record.is_a?(CargoManifest) && record.general_cargo? && user&.admin?
 
   class Scope < Scope
     def resolve

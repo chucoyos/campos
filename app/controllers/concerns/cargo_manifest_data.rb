@@ -10,5 +10,8 @@ module CargoManifestData
     @delivery_history = CargoDispatchAllocation.with_delivery_details.where(cargo_item_id: item_ids).group_by(&:cargo_item_id)
     @new_cargo_item = new_item
     @active_packagings = CargoPackaging.active.order(:name)
+    if policy(manifest).stage_photos?
+      @photo_counts = ActiveStorage::Attachment.where(record: manifest).group(:name).count
+    end
   end
 end

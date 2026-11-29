@@ -38,6 +38,21 @@
 
   <%= render "cargo_manifests/items", manifest: @cargo_manifest, items: @cargo_items, new_item: @new_cargo_item, packagings: @active_packagings %>
 
+  <% if policy(@cargo_manifest).stage_photos? %>
+    <section class="mt-6 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="flex items-center gap-3 text-lg font-bold text-slate-900">
+        <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><%= material_icon "photo_camera" %></span>
+        <%= t("cargo_manifests.show.stage_photos_title") %>
+      </h2>
+      <p class="mb-4 mt-2 text-sm text-slate-500"><%= t("cargo_manifests.show.stage_photos_hint") %></p>
+      <div class="space-y-3">
+        <% Container::PHOTO_SECTIONS.each do |section| %>
+          <%= render "containers/photo_section", manifest: @cargo_manifest, section: section, count: @photo_counts.fetch("#{section}_photos", 0) %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
   <% if @cargo_manifest.requires_general_receipt? && @cargo_manifest.confirmed? %>
     <section class="mt-6 space-y-4 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
       <h2 class="flex items-center gap-2 text-lg font-bold"><%= material_icon "local_shipping" %> <%= t("general_receipts.title") %></h2>
