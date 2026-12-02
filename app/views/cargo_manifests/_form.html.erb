@@ -11,7 +11,7 @@
       <%= f.label :client_id, class: "mb-1 block text-sm font-medium text-slate-700" %>
       <%= f.collection_select :client_id, @clients, :id, :name, { prompt: t(".client_prompt") }, required: true,
             data: { cargo_scope_target: "client", action: "change->cargo-scope#filter" },
-            class: "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3" %>
+            class: "min-h-12 w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3" %>
     </div>
   <% end %>
 
@@ -32,7 +32,7 @@
   <div data-cargo-scope-target="containerField" <%= "hidden" unless with_container %>>
     <%= f.label :container_id, class: "mb-1 block text-sm font-medium text-slate-700" %>
     <select name="cargo_manifest[container_id]" id="cargo_manifest_container_id" data-cargo-scope-target="container"
-            class="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3">
+            class="min-h-12 w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3">
       <option value=""><%= t(".container_prompt") %></option>
       <% @containers.each do |container| %>
         <option value="<%= container.id %>" data-client-id="<%= container.master_bl.client_id %>" <%= "selected" if container.id == @cargo_manifest.container_id %>>
@@ -43,7 +43,7 @@
     <p class="mt-1 text-sm text-slate-500"><%= t(".container_hint") %></p>
   </div>
   <div class="flex flex-wrap gap-3">
-    <%= f.button class: "flex min-h-12 items-center gap-2 rounded-full bg-indigo-600 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-indigo-700 active:scale-95" do %>
+    <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-indigo-600 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-indigo-700 active:scale-95" do %>
       <%= material_icon "save" %> <%= t("shared.actions.save") %>
     <% end %>
     <%= link_to t("shared.actions.cancel"), @cargo_manifest.persisted? ? cargo_manifest_path(@cargo_manifest) : cargo_manifests_path,

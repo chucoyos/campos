@@ -67,7 +67,7 @@ RSpec.describe "Warehouse", type: :request do
           ])
         end
         dispatch_trip.prepare!
-        pass = dispatch_trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "sencillo")
+        pass = dispatch_trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca")
         CargoDispatchOperationService.enter!(pass: pass, user: security)
         CargoDispatchOperationService.report!(trip: dispatch_trip, allocation: dispatch_trip.allocations.last, quantity: quantity, user: operator)
         CargoDispatchOperationService.confirm!(trip: dispatch_trip, user: admin)
