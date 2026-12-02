@@ -18,7 +18,7 @@ RSpec.describe "Ingreso de carga general", type: :request do
   def issue
     sign_in owner
     post create_general_cargo_receipt_path(manifest), params: {
-      general_cargo_receipt_pass: { operator_name: "Operador", plate: "ABC123", unit_type: "sencillo" }
+      general_cargo_receipt_pass: { operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca" }
     }
     expect(response).to redirect_to(general_cargo_receipt_pass_path(GeneralCargoReceiptPass.last))
     GeneralCargoReceiptPass.last
@@ -124,7 +124,7 @@ RSpec.describe "Ingreso de carga general", type: :request do
       get general_cargo_receipt_path(pass.general_cargo_receipt)
       expect(response.body).to include("Emitir pase de ingreso")
       post issue_pass_general_cargo_receipt_path(pass.general_cargo_receipt), params: {
-        general_cargo_receipt_pass: { operator_name: "Otro", plate: "XYZ456", unit_type: "sencillo" }
+        general_cargo_receipt_pass: { operator_name: "Otro", plate: "XYZ456", unit_type: "caja_seca" }
       }
       replacement = GeneralCargoReceiptPass.order(:id).last
       expect(pass.reload).to be_expired
@@ -147,7 +147,7 @@ RSpec.describe "Ingreso de carga general", type: :request do
     trip = request_record.trips.create!(origin_type: "general", transport_mode: "customer", transport_name: "Propio", created_by: owner)
     CargoDispatchReservationService.call(trip: trip, selections: [ { cargo_item_id: first_item.id, instruction_id: instruction.id, quantity: 3 } ])
     trip.prepare!
-    dispatch_pass = trip.passes.create!(requested_by: owner, operator_name: "Otro", plate: "DEF123", unit_type: "sencillo")
+    dispatch_pass = trip.passes.create!(requested_by: owner, operator_name: "Otro", plate: "DEF123", unit_type: "caja_seca")
     CargoDispatchOperationService.enter!(pass: dispatch_pass, user: security)
     CargoDispatchOperationService.report!(trip: trip, allocation: trip.allocations.first, quantity: 3, user: operator)
     CargoDispatchOperationService.confirm!(trip: trip, user: admin)

@@ -29,7 +29,7 @@ RSpec.describe "Salidas simultáneas de despacho" do
             reserved_quantity: quantity, reported_quantity: quantity, loaded_quantity: quantity,
             status: "confirmed", confirmed_by: admin, confirmed_at: Time.current)
           passes << trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123",
-            unit_type: "sencillo", entered_at: Time.current, exit_scanned_at: Time.current)
+            unit_type: "caja_seca", entered_at: Time.current, exit_scanned_at: Time.current)
         end
       end
 

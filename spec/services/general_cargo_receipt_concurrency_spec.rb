@@ -33,7 +33,7 @@ RSpec.describe "Emisión concurrente de pases de carga general" do
           start.pop
           GeneralCargoReceiptService.issue!(
             manifest: @manifest, user: @user,
-            attributes: { operator_name: "Operador", plate: "ABC123", unit_type: "sencillo" }
+            attributes: { operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca" }
           )
           :issued
         rescue GeneralCargoReceiptService::Error

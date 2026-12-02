@@ -8,7 +8,7 @@
   <% end %>
   <div>
     <%= f.label :unit_type, MovementPassVehicle.human_attribute_name(:unit_type), class: "block text-sm font-medium" %>
-    <%= f.select :unit_type, MovementPassVehicle::UNIT_TYPES.map { |value| [ t("movement_passes.unit_types.#{value}"), value ] }, {}, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+    <%= f.select :unit_type, MovementPassVehicle::GENERAL_UNIT_TYPES.map { |value| [ t("movement_passes.unit_types.#{value}"), value ] }, {}, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
   </div>
   <%= f.button class: "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-indigo-700 px-5 text-white sm:col-span-2" do %>
     <%= material_icon "qr_code_2" %> <%= t("general_receipts.issue") %>

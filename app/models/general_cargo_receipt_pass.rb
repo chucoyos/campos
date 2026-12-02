@@ -11,7 +11,7 @@ class GeneralCargoReceiptPass < ApplicationRecord
 
   before_validation :set_defaults, on: :create
   validates :operator_name, :plate, :token, presence: true
-  validates :unit_type, inclusion: { in: MovementPassVehicle::UNIT_TYPES }
+  validates :unit_type, inclusion: { in: MovementPassVehicle::GENERAL_UNIT_TYPES }
   validates :token, uniqueness: true
 
   aasm column: :status, whiny_persistence: true do

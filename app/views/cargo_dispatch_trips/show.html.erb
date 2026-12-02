@@ -132,7 +132,10 @@
           <%= f.text_field attribute, required: attribute != :economic_number, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
         <% end %>
         <%= f.label :unit_type, MovementPassVehicle.human_attribute_name(:unit_type) %>
-        <%= f.select :unit_type, MovementPassVehicle::UNIT_TYPES.map { |v| [ t("movement_passes.unit_types.#{v}"), v ] }, {}, class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
+        <%= f.select :unit_type,
+          (@trip.origin_type == "general" ? MovementPassVehicle::GENERAL_UNIT_TYPES : MovementPassVehicle::CONTAINER_UNIT_TYPES).map { |v| [ t("movement_passes.unit_types.#{v}"), v ] },
+          {},
+          class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
         <%= f.button t("cargo_dispatch.ui.issue_pass"), class: "min-h-12 cursor-pointer rounded-full bg-indigo-600 px-5 text-white sm:col-span-2" %>
       <% end %>
     </section>

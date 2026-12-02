@@ -1306,6 +1306,12 @@ es:
     unit_types:
       sencillo: "Sencillo"
       full: "Full"
+      caja_seca: "Caja seca"
+      rabon: "Rabón"
+      torton: "Torton"
+      camioneta_35_ton: "Camioneta 3.5 ton"
+      camioneta_1_ton: "Camioneta 1 ton"
+      plana: "Plana"
     guide:
       title: "Guía rápida: pases de movimiento"
       internal:

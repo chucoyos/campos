@@ -349,7 +349,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
 
     sign_in client_user
     post issue_pass_cargo_dispatch_trip_path(trip), params: {
-      cargo_dispatch_pass: { operator_name: "Operador", plate: "ABC123", unit_type: "sencillo" }
+      cargo_dispatch_pass: { operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca" }
     }
     pass = trip.passes.last
     expect(response).to redirect_to(cargo_dispatch_pass_path(pass))
@@ -407,7 +407,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
   it "keeps the dispatch pass QR on a page when vehicle details are long" do
     request_record = CargoDispatchRequest.create!(client: client, requested_by: admin, destination: "Destino")
     trip = request_record.trips.create!(origin_type: "general", transport_mode: "customer", transport_name: "Propio", created_by: admin)
-    pass = trip.passes.create!(requested_by: admin, operator_name: "Operador " * 200, plate: "ABC123", unit_type: "sencillo")
+    pass = trip.passes.create!(requested_by: admin, operator_name: "Operador " * 200, plate: "ABC123", unit_type: "caja_seca")
     sign_in admin
 
     get cargo_dispatch_pass_path(pass, format: :pdf)
@@ -438,12 +438,12 @@ RSpec.describe "Despacho de mercancía", type: :request do
     trip = request_record.trips.create!(origin_type: "general", transport_mode: "customer", transport_name: "Propio", created_by: client_user)
     CargoDispatchReservationService.call(trip: trip, selections: [ { cargo_item_id: item.id, instruction_id: instruction.id, quantity: 3 } ])
     trip.prepare!
-    previous = trip.passes.create!(requested_by: client_user, operator_name: "Operador", plate: "ABC123", unit_type: "sencillo")
+    previous = trip.passes.create!(requested_by: client_user, operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca")
     previous.update_columns(expires_at: 1.minute.ago)
 
     sign_in client_user
     post issue_pass_cargo_dispatch_trip_path(trip), params: {
-      cargo_dispatch_pass: { operator_name: "Operador", plate: "ABC123", unit_type: "sencillo" }
+      cargo_dispatch_pass: { operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca" }
     }
 
     expect(previous.reload).to be_expired
@@ -692,7 +692,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
     trip = request_record.trips.create!(origin_type: "general", transport_mode: "customer", transport_name: "Propio", created_by: admin)
     CargoDispatchReservationService.call(trip: trip, selections: [ { cargo_item_id: item.id, instruction_id: instruction.id, quantity: 2 } ])
     trip.prepare!
-    pass = trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "sencillo")
+    pass = trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca")
     CargoDispatchOperationService.enter!(pass: pass, user: security)
     CargoDispatchOperationService.confirm!(trip: trip, user: admin, reason: "Sin mercancía")
     finish_trip(pass)
@@ -749,11 +749,11 @@ RSpec.describe "Despacho de mercancía", type: :request do
     CargoDispatchReservationService.call(trip: trip, selections: [ { cargo_item_id: item.id, instruction_id: instruction.id, quantity: quantity } ])
     trip.prepare!
     if expired_pass
-      previous = trip.passes.create!(requested_by: admin, operator_name: "Anterior", plate: "XYZ123", unit_type: "sencillo")
+      previous = trip.passes.create!(requested_by: admin, operator_name: "Anterior", plate: "XYZ123", unit_type: "caja_seca")
       previous.update!(expires_at: 1.minute.ago)
       previous.expire!
     end
-    pass = trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "sencillo")
+    pass = trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca")
     CargoDispatchOperationService.enter!(pass: pass, user: security)
     CargoDispatchOperationService.report!(trip: trip, allocation: trip.allocations.first, quantity: quantity, user: operator)
     CargoDispatchOperationService.confirm!(trip: trip, user: admin)

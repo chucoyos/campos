@@ -126,7 +126,7 @@ RSpec.describe "Fotografías de carga general", type: :request do
     item = create(:cargo_item, cargo_manifest: current)
     current.confirm_by!(admin)
     pass = GeneralCargoReceiptService.issue!(manifest: current, user: admin,
-      attributes: { operator_name: "Operador", plate: "ABC123", unit_type: "sencillo" })
+      attributes: { operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca" })
     receipt = pass.general_cargo_receipt
     receipt.entry_photos.attach(photo_blob("entrada.png"))
     receipt.exit_photos.attach(photo_blob("salida.png"))

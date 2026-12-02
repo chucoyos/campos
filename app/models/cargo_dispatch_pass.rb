@@ -12,7 +12,7 @@ class CargoDispatchPass < ApplicationRecord
 
   before_validation :set_defaults, on: :create
   validates :operator_name, :plate, :token, presence: true
-  validates :unit_type, inclusion: { in: MovementPassVehicle::UNIT_TYPES }
+  validate :unit_type_allowed
   validates :token, uniqueness: true
 
   aasm column: :status, whiny_persistence: true, create_scopes: false do
@@ -36,6 +36,16 @@ class CargoDispatchPass < ApplicationRecord
   def usable? = active? && (entered_at.present? || !overdue?)
 
   private
+
+  def unit_type_allowed
+    allowed_types = if cargo_dispatch_trip&.origin_type == "general"
+      MovementPassVehicle::GENERAL_UNIT_TYPES
+    else
+      MovementPassVehicle::CONTAINER_UNIT_TYPES
+    end
+
+    errors.add(:unit_type, :inclusion) unless allowed_types.include?(unit_type)
+  end
 
   def set_defaults
     self.token ||= "cargo_#{SecureRandom.urlsafe_base64(24)}"

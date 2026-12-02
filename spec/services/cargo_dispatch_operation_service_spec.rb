@@ -22,7 +22,7 @@ RSpec.describe CargoDispatchOperationService do
   let(:pass) do
     allocation
     trip.prepare!
-    trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "sencillo")
+    trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca")
   end
 
   it "requires confirmation before exit and preserves the remaining quantity on partial loading" do
