@@ -100,6 +100,8 @@ Administración puede registrar un perfil fiscal opcional por cliente desde su d
 
 Los selectores fiscales utilizan la lista simplificada proporcionada para este proyecto: no se comprueba su vigencia ni la compatibilidad entre régimen y uso CFDI. Las claves de países y estados se contrastaron con el esquema SAT `catCFDI.xsd` publicado en 2024; los nombres de países provienen de la gema `countries`. Estos datos no validan la inscripción o situación del contribuyente ni generan facturas; deben verificarse frente al catálogo SAT vigente antes de facturar.
 
+Para el diseño futuro de selección de servicios, proformas y facturación electrónica, consulta [Bases para facturación electrónica](facturacion_electronica.md). Es una propuesta documental y no describe funcionalidades ya implementadas.
+
 ### Captura inicial de mercancías
 
 La mercancía se registra en un manifiesto asociado a un cliente. Si procede de un contenedor, se asocia al contenedor y hereda la relación con su MBL; si es carga general, se registra directamente para el cliente, sin MBL ni contenedor.
