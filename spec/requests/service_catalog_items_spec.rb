@@ -44,7 +44,16 @@ RSpec.describe "Catálogo de servicios", type: :request do
     expect(page.at_css('select[name="service_catalog_item[sat_product_code]"] option[selected]')["value"]).to eq("81141601")
     expect(page.at_css('select[name="service_catalog_item[sat_unit_code]"] option[selected]')["value"]).to eq("E48")
     expect(page.at_css('select[name="service_catalog_item[tax_object]"] option[selected]')["value"]).to eq("02")
-    expect(page.css('select[name="service_catalog_item[tax_object]"] option').map { |option| option["value"] }).to eq(%w[01 02])
+    expect(page.css('select[name="service_catalog_item[tax_object]"] option').map { |option| option["value"] }).to eq(%w[02 01])
+  end
+
+  it "conserva objeto 01 al editar un servicio existente" do
+    sign_in create(:user, :admin)
+    item = ServiceCatalogItem.find_by!(kind: "truck_to_yard")
+    item.update!(tax_object: "01")
+    get edit_service_catalog_item_path(item)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css('select[name="service_catalog_item[tax_object]"] option[selected]')["value"]).to eq("01")
   end
 
   it "organiza los campos en cuadrículas adaptables y conserva la edición de almacenaje" do

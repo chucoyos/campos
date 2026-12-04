@@ -1,0 +1,177 @@
+class CfdiInvoicesController < ApplicationController
+  def index
+    authorize CfdiInvoice
+    @pagy, @invoices = paginate(policy_scope(CfdiInvoice).includes(:client, :operations).order(created_at: :desc, id: :desc))
+  end
+
+  def show
+    @invoice = policy_scope(CfdiInvoice).includes(:client, :lines, :operations).find(params[:id])
+    authorize @invoice
+    @events = @invoice.events.order(created_at: :desc, id: :desc).limit(30)
+    @issue_operation = @invoice.operations.select(&:kind_issue?).max_by(&:attempt)
+    @issue_requested = @issue_operation&.events&.exists?(kind: "issue_requested")
+    if policy(@invoice).request_issue? || policy(@invoice).retry_issue?
+      @issuer = CfdiIssueOutbox.configured_issuer
+    end
+  end
+
+  def new
+    authorize CfdiInvoice
+    @client_id = params[:client_id]
+    @lines = [ { quantity: "1" } ]
+    load_options
+  end
+
+  def create
+    authorize CfdiInvoice
+    read_submission
+    invoice = CfdiInvoicePreparation.call(actor: current_user, client_id: @client_id, lines: @lines)
+    redirect_to invoice, notice: t("flash.cfdi_invoices.prepared")
+  rescue CfdiInvoicePreparation::Error, ArgumentError => error
+    @error = error.message
+    load_options
+    render :new, status: :unprocessable_entity
+  rescue ActiveRecord::RecordInvalid
+    @error = t("cfdi_invoices.ui.invalid_values")
+    load_options
+    render :new, status: :unprocessable_entity
+  end
+
+  def edit
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize_edit
+    return if performed?
+    @client_id = @invoice.client_id
+    @lock_version = @invoice.lock_version
+    @lines = @invoice.lines.order(:id).map do |line|
+      { service_catalog_item_id: line.service_catalog_item_id, description: line.description,
+        quantity: line.quantity, unit_price: line.unit_price.to_s("F") }
+    end
+    load_options
+  end
+
+  def update
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize_edit
+    return if performed?
+    read_submission
+    invoice = CfdiInvoicePreparation.update(actor: current_user, invoice_id: @invoice.id, lock_version: @lock_version,
+                                             client_id: @client_id, lines: @lines)
+    redirect_to invoice, notice: t("flash.cfdi_invoices.updated")
+  rescue CfdiInvoicePreparation::NotEditable => error
+    redirect_to @invoice, alert: error.message
+  rescue CfdiInvoicePreparation::Error, ArgumentError => error
+    @error = error.message
+    load_options
+    render :edit, status: :unprocessable_entity
+  rescue ActiveRecord::RecordInvalid
+    @error = t("cfdi_invoices.ui.invalid_values")
+    load_options
+    render :edit, status: :unprocessable_entity
+  end
+
+  def retry_email
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :retry_email?
+    CfdiEmailRetry.call(invoice_id: @invoice.id, operation_id: params[:email_operation_id], actor: current_user)
+    redirect_to @invoice, notice: t("flash.cfdi_invoices.email_retry_requested")
+  rescue CfdiEmailRetry::Error => error
+    redirect_to @invoice, alert: error.message
+  end
+
+  def resend_email
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :resend_email?
+    CfdiEmailResend.call(invoice_id: @invoice.id, actor: current_user)
+    redirect_to @invoice, notice: t("flash.cfdi_invoices.email_resend_requested")
+  rescue CfdiEmailResend::Error => error
+    redirect_to @invoice, alert: error.message
+  end
+
+  def request_issue
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :request_issue?
+    operations = @invoice.operations.where(kind: :issue, status: :pending).to_a
+    raise CfdiIssueOutbox::Error, t("cfdi_invoices.issue.inconsistent_pending") unless operations.one?
+
+    issuer = params[:issuer]
+    issuer = issuer.permit(*CfdiIssueOutbox::ISSUER_ENV.keys).to_h if issuer.is_a?(ActionController::Parameters)
+    result = CfdiIssueOutbox.request(operation_id: operations.sole.id, actor: current_user,
+                                    lock_version: params[:lock_version], issuer: issuer)
+    redirect_to @invoice, notice: t("flash.cfdi_invoices.#{result == :requested ? 'issue_requested' : 'issue_already_requested'}")
+  rescue CfdiIssueOutbox::Error => error
+    redirect_to @invoice, alert: error.message
+  end
+
+  def retry_issue
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :retry_issue?
+    issuer = params[:issuer]
+    issuer = issuer.permit(*CfdiIssueOutbox::ISSUER_ENV.keys).to_h if issuer.is_a?(ActionController::Parameters)
+    CfdiIssueOutbox.retry_rejected(invoice_id: @invoice.id, actor: current_user,
+                                   lock_version: params[:lock_version], issuer: issuer)
+    redirect_to @invoice, notice: t("flash.cfdi_invoices.issue_retry_requested")
+  rescue CfdiIssueOutbox::Error => error
+    redirect_to @invoice, alert: error.message
+  end
+
+  def sync_documents
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :sync_documents?
+    Facturador::InvoiceDocumentSync.call(invoice_id: @invoice.id, actor: current_user)
+    redirect_to @invoice, notice: t("flash.cfdi_invoices.documents_synced")
+  rescue Facturador::Client::Error, Facturador::InvoiceXmlSync::Error, Facturador::InvoiceXmlValidator::Error,
+         Facturador::InvoicePdfSync::Error, ArgumentError => error
+    redirect_to @invoice, alert: error.message
+  end
+
+  def download
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :download?
+    attachment = { "xml" => @invoice.xml_file, "pdf" => @invoice.pdf_file }[params[:type].to_s]
+    raise ActionController::BadRequest, t("cfdi_invoices.documents.invalid_type") unless attachment
+
+    return redirect_to @invoice, alert: t("cfdi_invoices.documents.not_available") unless attachment.attached?
+
+    send_data attachment.download, filename: attachment.filename.to_s,
+              type: attachment.content_type, disposition: "attachment"
+  end
+
+  private
+
+  def authorize_edit
+    if current_user.admin? && !policy(@invoice).update?
+      authorize @invoice, :show?
+      redirect_to @invoice, alert: t("cfdi_invoices.preparation.not_editable")
+    else
+      authorize @invoice, :update?
+    end
+  end
+
+  def read_submission
+    input = params.require(:cfdi_invoice)
+    raise ActionController::ParameterMissing, :cfdi_invoice unless input.is_a?(ActionController::Parameters)
+
+    @client_id = input[:client_id].to_s
+    @lock_version = input[:lock_version].to_s
+    @lines = parse_lines(input[:lines])
+    raise CfdiInvoicePreparation::Error, t("cfdi_invoices.ui.invalid_client") unless Client.exists?(id: @client_id)
+  end
+
+  def load_options
+    @clients = Client.order(:name, :id)
+    @services = ServiceCatalogItem.active.order(:name, :id)
+    @lines = [ { quantity: "1" } ] if @lines.blank?
+  end
+
+  def parse_lines(value)
+    return [] unless value.is_a?(ActionController::Parameters)
+
+    value.values.map do |line|
+      raise ArgumentError, t("cfdi_invoices.ui.invalid_values") unless line.is_a?(ActionController::Parameters)
+
+      line.permit(:service_catalog_item_id, :description, :quantity, :unit_price)
+          .to_h.symbolize_keys.reverse_merge(service_catalog_item_id: nil, description: nil, quantity: nil, unit_price: nil)
+    end
+  end
+end

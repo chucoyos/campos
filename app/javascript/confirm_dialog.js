@@ -25,7 +25,7 @@ function confirmDialog(message, form, submitter) {
   dialog.querySelector("[data-role=message]").textContent = message
   dialog.querySelector("[data-role=icon]").textContent = tone.icon
   dialog.querySelector("[data-role=icon-box]").className = `flex h-12 w-12 items-center justify-center rounded-2xl ${tone.iconBox}`
-  confirmButton.className = `min-h-12 rounded-full px-6 font-semibold text-white shadow-sm transition-all duration-200 ease-out active:scale-95 ${tone.confirm}`
+  confirmButton.className = `min-h-12 cursor-pointer rounded-full px-6 font-semibold text-white shadow-sm transition-all duration-200 ease-out active:scale-95 ${tone.confirm}`
   dialog.returnValue = "cancel"
   dialog.showModal()
   // Las acciones destructivas inician en "Cancelar" para evitar confirmaciones accidentales.

@@ -100,7 +100,7 @@ Administración puede registrar un perfil fiscal opcional por cliente desde su d
 
 Los selectores fiscales utilizan la lista simplificada proporcionada para este proyecto: no se comprueba su vigencia ni la compatibilidad entre régimen y uso CFDI. Las claves de países y estados se contrastaron con el esquema SAT `catCFDI.xsd` publicado en 2024; los nombres de países provienen de la gema `countries`. Estos datos no validan la inscripción o situación del contribuyente ni generan facturas; deben verificarse frente al catálogo SAT vigente antes de facturar.
 
-Para el diseño futuro de selección de servicios, proformas y facturación electrónica, consulta [Bases para facturación electrónica](facturacion_electronica.md). Es una propuesta documental y no describe funcionalidades ya implementadas.
+Para el alcance implementado y el diseño pendiente de proformas y facturación electrónica, consulta [Bases para facturación electrónica](facturacion_electronica.md). La captura de proformas aún no emite ni envía CFDI.
 
 ### Captura inicial de mercancías
 

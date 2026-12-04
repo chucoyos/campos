@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -248,6 +248,88 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_010000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_carriers_on_name"
+  end
+
+  create_table "cfdi_invoice_events", force: :cascade do |t|
+    t.bigint "cfdi_invoice_id", null: false
+    t.bigint "cfdi_invoice_operation_id"
+    t.bigint "actor_id"
+    t.string "kind", null: false
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_cfdi_invoice_events_on_actor_id"
+    t.index ["cfdi_invoice_id"], name: "index_cfdi_invoice_events_on_cfdi_invoice_id"
+    t.index ["cfdi_invoice_operation_id"], name: "index_cfdi_events_on_operation_id"
+  end
+
+  create_table "cfdi_invoice_lines", force: :cascade do |t|
+    t.bigint "cfdi_invoice_id", null: false
+    t.bigint "service_catalog_item_id", null: false
+    t.string "service_name", null: false
+    t.string "sat_product_code", null: false
+    t.string "sat_unit_code", null: false
+    t.string "tax_object", null: false
+    t.text "description", null: false
+    t.integer "quantity", null: false
+    t.decimal "unit_price", precision: 12, scale: 2, null: false
+    t.decimal "subtotal", precision: 18, scale: 2, null: false
+    t.decimal "tax_amount", precision: 18, scale: 2, null: false
+    t.decimal "total", precision: 18, scale: 2, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cfdi_invoice_id"], name: "index_cfdi_invoice_lines_on_cfdi_invoice_id"
+    t.index ["service_catalog_item_id"], name: "index_cfdi_invoice_lines_on_service_catalog_item_id"
+    t.check_constraint "quantity > 0 AND unit_price >= 0::numeric AND subtotal >= 0::numeric AND tax_amount >= 0::numeric AND total = (subtotal + tax_amount)", name: "cfdi_invoice_lines_values_valid"
+    t.check_constraint "tax_object::text = ANY (ARRAY['01'::character varying, '02'::character varying]::text[])", name: "cfdi_invoice_lines_tax_object_valid"
+  end
+
+  create_table "cfdi_invoice_operations", force: :cascade do |t|
+    t.bigint "cfdi_invoice_id", null: false
+    t.string "kind", null: false
+    t.string "status", default: "pending", null: false
+    t.integer "attempt", null: false
+    t.uuid "operation_key", null: false
+    t.jsonb "request_snapshot"
+    t.jsonb "response_snapshot"
+    t.text "error_message"
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cfdi_invoice_id", "kind", "attempt"], name: "index_cfdi_operations_on_invoice_kind_attempt", unique: true
+    t.index ["cfdi_invoice_id"], name: "index_cfdi_invoice_operations_on_cfdi_invoice_id"
+    t.index ["operation_key"], name: "index_cfdi_invoice_operations_on_operation_key", unique: true
+    t.check_constraint "attempt > 0", name: "cfdi_invoice_operations_attempt_valid"
+    t.check_constraint "kind::text = ANY (ARRAY['issue'::character varying, 'email'::character varying, 'sync_documents'::character varying]::text[])", name: "cfdi_invoice_operations_kind_valid"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'uncertain'::character varying]::text[])", name: "cfdi_invoice_operations_status_valid"
+  end
+
+  create_table "cfdi_invoices", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "created_by_id", null: false
+    t.string "status", default: "queued", null: false
+    t.string "remote_status"
+    t.string "remote_status_code"
+    t.datetime "remote_status_checked_at"
+    t.string "uuid"
+    t.string "provider_id"
+    t.string "currency", default: "MXN", null: false
+    t.decimal "subtotal", precision: 18, scale: 2, null: false
+    t.decimal "tax_amount", precision: 18, scale: 2, null: false
+    t.decimal "total", precision: 18, scale: 2, null: false
+    t.jsonb "receiver_snapshot", default: {}, null: false
+    t.jsonb "issuer_snapshot", default: {}, null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_cfdi_invoices_on_client_id"
+    t.index ["created_by_id"], name: "index_cfdi_invoices_on_created_by_id"
+    t.index ["status"], name: "index_cfdi_invoices_on_status"
+    t.index ["uuid"], name: "index_cfdi_invoices_on_uuid", unique: true
+    t.check_constraint "currency::text = 'MXN'::text", name: "cfdi_invoices_currency_valid"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'processing'::character varying, 'uncertain'::character varying, 'rejected'::character varying, 'issued'::character varying]::text[])", name: "cfdi_invoices_status_valid"
+    t.check_constraint "subtotal >= 0::numeric AND tax_amount >= 0::numeric AND total = (subtotal + tax_amount)", name: "cfdi_invoices_amounts_valid"
   end
 
   create_table "client_fiscal_profiles", force: :cascade do |t|
@@ -772,6 +854,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_010000) do
   add_foreign_key "cargo_manifest_events", "users", on_delete: :nullify
   add_foreign_key "cargo_manifests", "clients"
   add_foreign_key "cargo_manifests", "containers"
+  add_foreign_key "cfdi_invoice_events", "cfdi_invoice_operations"
+  add_foreign_key "cfdi_invoice_events", "cfdi_invoices"
+  add_foreign_key "cfdi_invoice_events", "users", column: "actor_id"
+  add_foreign_key "cfdi_invoice_lines", "cfdi_invoices"
+  add_foreign_key "cfdi_invoice_lines", "service_catalog_items"
+  add_foreign_key "cfdi_invoice_operations", "cfdi_invoices"
+  add_foreign_key "cfdi_invoices", "clients"
+  add_foreign_key "cfdi_invoices", "users", column: "created_by_id"
   add_foreign_key "client_fiscal_profiles", "clients"
   add_foreign_key "client_service_rates", "clients"
   add_foreign_key "client_service_rates", "service_catalog_items"

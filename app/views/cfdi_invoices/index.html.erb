@@ -1,0 +1,47 @@
+<div class="mx-auto w-full max-w-6xl">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <h1 class="flex items-center gap-3 text-2xl font-bold text-slate-900">
+      <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-800"><%= material_icon "request_quote", classes: "!text-3xl" %></span>
+      <%= t("cfdi_invoices.ui.title") %>
+    </h1>
+    <% if policy(CfdiInvoice).create? %>
+      <%= link_to new_cfdi_invoice_path, class: "flex min-h-12 items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+        <%= material_icon "add" %> <%= t("cfdi_invoices.ui.new") %>
+      <% end %>
+    <% end %>
+  </div>
+  <div class="overflow-x-auto rounded-3xl bg-white shadow-sm">
+    <table class="w-full min-w-[660px] text-left text-sm">
+      <thead class="bg-slate-100 text-slate-700">
+        <tr>
+          <th class="p-4"><%= t("cfdi_invoices.ui.reference") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.client") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.date") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.status") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.total") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.mail") %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @invoices.each do |invoice| %>
+          <% mail_state = cfdi_mail_state(invoice) %>
+          <tr class="border-t border-slate-100">
+            <td class="p-4"><%= link_to "##{invoice.id}", invoice, class: "font-semibold text-sky-800 underline" %></td>
+            <td class="p-4"><%= invoice.client.name %></td>
+            <td class="p-4"><%= l(invoice.created_at, format: :short) %></td>
+            <td class="p-4"><%= t("cfdi_invoices.ui.status_labels.#{invoice.status}") %></td>
+            <td class="p-4"><%= cfdi_money(invoice.total) %> MXN</td>
+            <td class="p-4">
+              <span role="img" aria-label="<%= t("cfdi_invoices.ui.mail_states.#{mail_state}") %>" title="<%= t("cfdi_invoices.ui.mail_states.#{mail_state}") %>"
+                    class="<%= mail_state == "succeeded" ? "text-emerald-700" : "text-red-700" %>">
+                <%= material_icon(mail_state == "succeeded" ? "mark_email_read" : "mark_email_unread") %>
+              </span>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if @invoices.empty? %><p class="p-8 text-center text-slate-600"><%= t("cfdi_invoices.ui.empty") %></p><% end %>
+  </div>
+  <%= render "shared/pagination", pagy: @pagy %>
+</div>

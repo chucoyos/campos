@@ -20,13 +20,14 @@
     users: [t(".users"), users_path, "group", controller_name == "users", policy(User).index?],
     cargo_packagings: [t(".cargo_packagings"), cargo_packagings_path, "category", controller_name == "cargo_packagings", policy(CargoPackaging).index?],
     service_catalog_items: [t("service_catalog_items.title"), service_catalog_items_path, "category", controller_name == "service_catalog_items", policy(ServiceCatalogItem).index?],
-    yard_service_charges: [t("yard_service_charges.title"), yard_service_charges_path, "receipt_long", controller_name == "yard_service_charges", policy(YardServiceCharge).index?]
+    yard_service_charges: [t("yard_service_charges.title"), yard_service_charges_path, "receipt_long", controller_name == "yard_service_charges", policy(YardServiceCharge).index?],
+    cfdi_invoices: [t("cfdi_invoices.ui.title"), cfdi_invoices_path, "request_quote", controller_name == "cfdi_invoices", policy(CfdiInvoice).index?]
   }
   group_defs = [
     [t(".groups.deconsolidation"), "directions_boat", %i[master_bls cargo_manifests cargo_dispatch_requests cargo_dispatch_trips warehouse deconsolidations forklift]],
     [t(".groups.yard"), "grid_view", %i[containers yard yard_areas yard_service_charges]],
     [t(".groups.movements"), "swap_horiz", %i[container_assignments movement_passes work_schedules gate crane]],
-    [t(".catalogs"), "folder_open", %i[clients carriers users cargo_packagings service_catalog_items]]
+    [t(".catalogs"), "folder_open", %i[clients carriers users cargo_packagings service_catalog_items cfdi_invoices]]
   ]
   # Los grupos con un solo enlace visible se muestran como enlace directo.
   nav = group_defs.flat_map do |label, icon, keys|

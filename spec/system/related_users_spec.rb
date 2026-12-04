@@ -25,6 +25,8 @@ RSpec.describe "Vinculación de usuarios", type: :system do
       expect(page).to have_text(dual_user.email)
       expect(page).to have_text("Cliente: Cliente Norte")
       expect(page).to have_text("Transportista: Transportes Sur")
+      expect(find("button[data-role='cancel']").native.css_value("cursor")).to eq("pointer")
+      expect(find("button[data-role='confirm']").native.css_value("cursor")).to eq("pointer")
       click_button I18n.t("shared.confirm_dialog.cancel")
     end
     expect(dual_user.reload.client_id).to be_nil

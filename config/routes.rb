@@ -69,6 +69,14 @@ Rails.application.routes.draw do
   post "gate/receipts/:id", to: "general_cargo_receipt_gate#complete", as: :complete_general_receipt_gate
   resources :cargo_packagings, except: :show
   resources :service_catalog_items, only: %i[index show new create edit update]
+  resources :cfdi_invoices, only: %i[index show new create edit update] do
+    post :request_issue, on: :member
+    post :retry_issue, on: :member
+    post :retry_email, on: :member
+    post :resend_email, on: :member
+    post :sync_documents, on: :member
+    get :download, on: :member
+  end
   resources :yard_service_charges, only: :index
   resources :containers do
     member do

@@ -2,7 +2,7 @@ class ServiceCatalogItem < ApplicationRecord
   KINDS = %w[truck_to_yard yard_to_truck truck_to_truck rehandle storage].freeze
   SAT_PRODUCTS = { "81141601" => "Logística" }.freeze
   SAT_UNITS = { "E48" => "Unidad de servicio" }.freeze
-  TAX_OBJECTS = %w[01 02].freeze
+  TAX_OBJECTS = %w[02 01].freeze
   MAX_AMOUNT = BigDecimal("9999999999.99")
   DEFAULTS = [
     { code: "camion_piso", name: "Camión-piso", kind: "truck_to_yard" },

@@ -1,0 +1,355 @@
+require "rails_helper"
+
+RSpec.describe "Facturas", type: :request do
+  let(:admin) { create(:user, :admin) }
+  let(:client) { create(:client) }
+  let!(:profile) { create(:client_fiscal_profile, client: client) }
+  let(:service) { ServiceCatalogItem.find_by!(kind: "truck_to_yard") }
+  let(:lines) do
+    {
+      "0" => { service_catalog_item_id: service.id, description: "Maniobra camión", quantity: "3", unit_price: "100.00" }
+    }
+  end
+
+  def create_proforma(for_client: client)
+    CfdiInvoicePreparation.call(actor: admin, client_id: for_client.id, lines: lines.values.map(&:symbolize_keys))
+  end
+
+  def confirmed_invoice_with_invalid_email
+    invoice = create_proforma
+    issue = invoice.operations.sole
+    CfdiIssueLifecycle.claim(issue.id)
+    CfdiIssueLifecycle.confirm(issue.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+    invoice.reload
+    profile.update_column(:email, "no-es-email")
+    CfdiEmailLifecycle.check_recipient(invoice.operations.find_by!(kind: :email).id)
+    invoice.reload
+  end
+
+  context "solicitud de emisión" do
+    let(:issuer) { { "rfc" => "GOYA780416GM0", "legal_name" => "EMPRESA DEMOSTRACIÓN", "tax_regime_code" => "612", "postal_code" => "77500" } }
+    let(:invoice) { create_proforma }
+
+    before do
+      allow(CfdiIssueOutbox).to receive(:configured_issuer).and_return(issuer)
+      allow(CfdiIssueOutbox).to receive(:enabled?).and_return(true)
+    end
+
+    it "muestra los datos revisables y registra una sola solicitud administrativa" do
+      sign_in admin
+      get cfdi_invoice_path(invoice)
+      document = Nokogiri::HTML(response.body)
+      form = document.at_css("form[action='#{request_issue_cfdi_invoice_path(invoice)}']")
+      expect(form.at_css("button")["disabled"]).to be_nil
+      expect(form.at_css("input[name='issuer[rfc]']")["value"]).to eq(issuer["rfc"])
+      expect(response.body).to include("EMPRESA DEMOSTRACIÓN", profile.rfc, profile.cfdi_use_code)
+      expect {
+        post request_issue_cfdi_invoice_path(invoice), params: { lock_version: invoice.lock_version, issuer: issuer }
+      }.to change { invoice.events.where(kind: "issue_requested").count }.by(1)
+      expect(invoice.reload.issuer_snapshot).to eq(issuer)
+      expect(invoice.events.find_by!(kind: "issue_requested").actor).to eq(admin)
+      expect(invoice).to be_status_queued
+      follow_redirect!
+      expect(response.body).to include(I18n.t("cfdi_invoices.ui.issue_requested_status"))
+      expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.issue_button"), I18n.t("cfdi_invoices.ui.edit"))
+      post request_issue_cfdi_invoice_path(invoice), params: { lock_version: 0, issuer: issuer }
+      expect(flash[:notice]).to eq(I18n.t("flash.cfdi_invoices.issue_already_requested"))
+      expect(invoice.events.where(kind: "issue_requested").count).to eq(1)
+    end
+
+    it "mantiene el botón desactivado y rechaza solicitudes directas cuando las banderas están apagadas" do
+      allow(CfdiIssueOutbox).to receive(:enabled?).and_return(false)
+      sign_in admin
+      get cfdi_invoice_path(invoice)
+      form = Nokogiri::HTML(response.body).at_css("form[action='#{request_issue_cfdi_invoice_path(invoice)}']")
+      expect(form.at_css("button")["disabled"]).to be_present
+      post request_issue_cfdi_invoice_path(invoice), params: { lock_version: invoice.lock_version, issuer: issuer }
+      expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.provider.issue_disabled"))
+      expect(invoice.events.where(kind: "issue_requested")).to be_empty
+    end
+
+    it "rechaza versiones obsoletas, emisores cambiados y solicitudes de clientes" do
+      sign_in admin
+      old_version = invoice.lock_version
+      invoice.touch
+      post request_issue_cfdi_invoice_path(invoice), params: { lock_version: old_version, issuer: issuer }
+      expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.preparation.stale"))
+      post request_issue_cfdi_invoice_path(invoice), params: { lock_version: invoice.lock_version, issuer: issuer.merge("rfc" => "OTRO") }
+      expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.issue.issuer_changed"))
+      sign_out :user
+      sign_in create(:user, :cliente, client: client)
+      get cfdi_invoice_path(invoice)
+      expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.issue_button"))
+      post request_issue_cfdi_invoice_path(invoice), params: { lock_version: invoice.lock_version, issuer: issuer }
+      expect(response).to redirect_to(root_path)
+      expect(invoice.events.where(kind: "issue_requested")).to be_empty
+    end
+  end
+
+  it "permite a administración guardar una proforma sin afirmar que se emitió" do
+    sign_in admin
+    get new_cfdi_invoice_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.pending_warning"), I18n.t("cfdi_invoices.ui.duplicate_warning"))
+    expect {
+      post cfdi_invoices_path, params: { cfdi_invoice: { client_id: client.id, lines: lines } }
+    }.to change(CfdiInvoice, :count).by(1)
+    invoice = CfdiInvoice.last
+    expect(response).to redirect_to(cfdi_invoice_path(invoice))
+    expect(invoice).to have_attributes(status: "queued", subtotal: 300, tax_amount: 48, total: 348)
+    expect(invoice.lines.sole.description).to eq("Maniobra camion")
+    expect(invoice.operations.sole).to be_status_pending
+    follow_redirect!
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.not_cfdi"), "Maniobra camion")
+  end
+
+  it "conserva los datos capturados y no guarda si el concepto no es válido" do
+    sign_in admin
+    lines["0"][:quantity] = "1.5"
+    expect {
+      post cfdi_invoices_path, params: { cfdi_invoice: { client_id: client.id, lines: lines } }
+    }.not_to change(CfdiInvoice, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include(I18n.t("cfdi_invoices.estimate.invalid_line"), "Maniobra camión")
+  end
+
+  it "rechaza servicios inactivos y clientes sin perfil fiscal" do
+    sign_in admin
+    service.update!(active: false)
+    post cfdi_invoices_path, params: { cfdi_invoice: { client_id: client.id, lines: lines } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include(I18n.t("cfdi_invoices.preparation.invalid_service"))
+    service.update!(active: true)
+    profile.destroy!
+    post cfdi_invoices_path, params: { cfdi_invoice: { client_id: client.id, lines: lines } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include(I18n.t("cfdi_invoices.preparation.invalid_profile"))
+    expect(CfdiInvoice.count).to eq(0)
+  end
+
+  it "rechaza datos malformados" do
+    sign_in admin
+    post cfdi_invoices_path, params: { cfdi_invoice: "inválido" }
+    expect(response).to have_http_status(:bad_request)
+  end
+
+  it "rechaza descripciones vacías tras la normalización" do
+    sign_in admin
+    lines["0"][:description] = "& %"
+    expect {
+      post cfdi_invoices_path, params: { cfdi_invoice: { client_id: client.id, lines: lines } }
+    }.not_to change(CfdiInvoice, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.invalid_values"))
+  end
+
+  it "impide el acceso a roles operativos" do
+    sign_in create(:user, :grua)
+    get cfdi_invoices_path
+    expect(response).to redirect_to(root_path)
+    get new_cfdi_invoice_path
+    expect(response).to redirect_to(root_path)
+  end
+
+  it "restringe el listado y el detalle al cliente titular y prohíbe crear" do
+    own = create_proforma
+    other_client = create(:client)
+    create(:client_fiscal_profile, client: other_client)
+    other = create_proforma(for_client: other_client)
+    sign_in create(:user, :cliente, client: client)
+    get cfdi_invoices_path
+    expect(response.body).to include("##{own.id}")
+    expect(response.body).not_to include("##{other.id}", I18n.t("cfdi_invoices.ui.new"))
+    get cfdi_invoice_path(own)
+    expect(response).to have_http_status(:ok)
+    get cfdi_invoice_path(other)
+    expect(response).to have_http_status(:not_found)
+    expect {
+      post cfdi_invoices_path, params: { cfdi_invoice: { client_id: client.id, lines: lines } }
+    }.not_to change(CfdiInvoice, :count)
+    expect(response).to redirect_to(root_path)
+  end
+
+  it "oculta secretos y datos arbitrarios de snapshots y errores" do
+    invoice = create_proforma
+    invoice.operations.sole.update!(
+      status: :failed,
+      request_snapshot: { "version" => "4.0", "token" => "secreto", "receptor" => { "rfc" => profile.rfc, "password" => "secreto" } },
+      response_snapshot: { "uuid" => "123", "token" => "secreto" },
+      error_message: "falló secreto"
+    )
+    invoice.events.create!(kind: "other", details: { "token" => "secreto" })
+    sign_in create(:user, :cliente, client: client)
+    get cfdi_invoice_path(invoice)
+    expect(response.body).to include(profile.rfc, I18n.t("cfdi_invoices.ui.error_generic"))
+    expect(response.body).not_to include("secreto", "password")
+  end
+
+  it "muestra el estado de correo con un icono accesible, sin texto visible" do
+    invoice = create_proforma
+    sign_in admin
+    get cfdi_invoices_path
+    document = Nokogiri::HTML(response.body)
+    icon = document.at_css("[role=img][aria-label='#{I18n.t("cfdi_invoices.ui.mail_states.pending")}']")
+    expect(icon).to be_present
+    expect(icon["class"]).to include("text-red-700")
+    expect(icon.at_css("[aria-hidden=true]")).to be_present
+
+    email = invoice.operations.create!(kind: "email", attempt: 1, operation_key: SecureRandom.uuid)
+    email.claim!
+    email.succeed!
+    get cfdi_invoices_path
+    icon = Nokogiri::HTML(response.body).at_css("[role=img][aria-label='#{I18n.t("cfdi_invoices.ui.mail_states.succeeded")}']")
+    expect(icon["class"]).to include("text-emerald-700")
+  end
+
+  it "permite modificar una proforma pendiente y presenta su evento" do
+    invoice = create_proforma
+    sign_in admin
+    get edit_cfdi_invoice_path(invoice)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("Maniobra camion")
+    lines["0"][:quantity] = "2"
+    patch cfdi_invoice_path(invoice), params: { cfdi_invoice: { client_id: client.id, lines: lines, lock_version: invoice.lock_version } }
+    expect(response).to redirect_to(cfdi_invoice_path(invoice))
+    expect(invoice.reload.total).to eq(232)
+    follow_redirect!
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.events_labels.proforma_updated"))
+  end
+
+  it "rechaza una edición obsoleta sin perder los datos capturados" do
+    invoice = create_proforma
+    sign_in admin
+    old_version = invoice.lock_version
+    invoice.touch
+    patch cfdi_invoice_path(invoice), params: { cfdi_invoice: { client_id: client.id, lines: lines, lock_version: old_version } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include(I18n.t("cfdi_invoices.preparation.stale"), "Maniobra camión")
+    expect(invoice.reload.events).to be_empty
+  end
+
+  it "impide editar al cliente y después del reclamo" do
+    invoice = create_proforma
+    sign_in create(:user, :cliente, client: client)
+    get edit_cfdi_invoice_path(invoice)
+    expect(response).to redirect_to(root_path)
+    patch cfdi_invoice_path(invoice), params: { cfdi_invoice: { client_id: client.id, lines: lines, lock_version: invoice.lock_version } }
+    expect(response).to redirect_to(root_path)
+    sign_out :user
+    sign_in admin
+    CfdiIssueLifecycle.claim(invoice.operations.sole.id)
+    patch cfdi_invoice_path(invoice), params: { cfdi_invoice: { client_id: client.id, lines: lines, lock_version: invoice.lock_version } }
+    expect(response).to redirect_to(cfdi_invoice_path(invoice))
+    expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.preparation.not_editable"))
+    expect(invoice.reload.lines.sole.description).to eq("Maniobra camion")
+  end
+
+  it "informa cuando el reclamo gana después de autorizar la edición" do
+    invoice = create_proforma
+    sign_in admin
+    allow(CfdiInvoicePreparation).to receive(:update).and_wrap_original do |original, **arguments|
+      CfdiIssueLifecycle.claim(invoice.operations.sole.id)
+      original.call(**arguments)
+    end
+    patch cfdi_invoice_path(invoice), params: { cfdi_invoice: { client_id: client.id, lines: lines, lock_version: invoice.lock_version } }
+    expect(response).to redirect_to(cfdi_invoice_path(invoice))
+    expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.preparation.not_editable"))
+    expect(invoice.reload).to be_status_processing
+  end
+
+  it "advierte que una emisión interrumpida o incierta requiere revisión antes de reemitir" do
+    invoice = create_proforma
+    sign_in admin
+    CfdiIssueLifecycle.claim(invoice.operations.sole.id)
+    get cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.processing_warning"))
+    CfdiIssueLifecycle.mark_uncertain(invoice.operations.sole.id)
+    get cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.uncertain_warning"))
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.not_cfdi"))
+  end
+
+  it "permite solicitar un reintento seguro desde el detalle y oculta el error anterior" do
+    invoice = confirmed_invoice_with_invalid_email
+    previous = invoice.operations.find_by!(kind: :email)
+    sign_in admin
+    get cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.retry_email"), edit_client_fiscal_profile_path(client))
+    post retry_email_cfdi_invoice_path(invoice), params: { email_operation_id: { id: previous.id } }
+    expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.email.not_retryable"))
+    expect(invoice.operations.where(kind: :email).count).to eq(1)
+    profile.update!(email: "corregido@example.com")
+    expect {
+      post retry_email_cfdi_invoice_path(invoice), params: { email_operation_id: previous.id }
+    }.to change { invoice.operations.where(kind: :email).count }.by(1)
+    expect(response).to redirect_to(cfdi_invoice_path(invoice))
+    expect(flash[:notice]).to eq(I18n.t("flash.cfdi_invoices.email_retry_requested"))
+    expect(invoice.operations.find_by!(kind: :email, attempt: 2)).to be_status_pending
+    follow_redirect!
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.events_labels.email_retry_requested"))
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.email.invalid_recipient"), I18n.t("cfdi_invoices.ui.retry_email"))
+    post retry_email_cfdi_invoice_path(invoice), params: { email_operation_id: previous.id }
+    expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.email.not_retryable"))
+    expect(invoice.operations.where(kind: :email).count).to eq(2)
+  end
+
+  it "no ofrece ni permite reintentar al cliente u otros roles" do
+    invoice = confirmed_invoice_with_invalid_email
+    previous = invoice.operations.find_by!(kind: :email)
+    sign_in create(:user, :cliente, client: client)
+    get cfdi_invoice_path(invoice)
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.retry_email"))
+    post retry_email_cfdi_invoice_path(invoice), params: { email_operation_id: previous.id }
+    expect(response).to redirect_to(root_path)
+    expect(invoice.operations.where(kind: :email).count).to eq(1)
+    sign_out :user
+    sign_in create(:user, :grua)
+    post retry_email_cfdi_invoice_path(invoice), params: { email_operation_id: previous.id }
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it "no ofrece ni permite reintentar un envío incierto" do
+    invoice = create_proforma
+    issue = invoice.operations.sole
+    CfdiIssueLifecycle.claim(issue.id)
+    CfdiIssueLifecycle.confirm(issue.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+    email = invoice.operations.find_by!(kind: :email)
+    email.claim!
+    email.mark_uncertain!
+    sign_in admin
+    get cfdi_invoice_path(invoice)
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.retry_email"))
+    post retry_email_cfdi_invoice_path(invoice), params: { email_operation_id: email.id }
+    expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.email.not_retryable"))
+    expect(invoice.operations.where(kind: :email).count).to eq(1)
+  end
+
+  it "permite al administrador reenviar el correo de una factura emitida y rechaza a otros roles" do
+    invoice = confirmed_invoice_with_invalid_email
+    allow(ENV).to receive(:[]).and_call_original
+    %w[FACTURADOR_EMAIL_OUTBOX_ENABLED FACTURADOR_EMAIL_ENABLED FACTURADOR_EMAIL_CONTRACT_VALIDATED].each do |name|
+      allow(ENV).to receive(:[]).with(name).and_return("true")
+    end
+    sign_in create(:user, :cliente, client: client)
+    post resend_email_cfdi_invoice_path(invoice)
+    expect(response).to redirect_to(root_path)
+    expect(invoice.operations.where(kind: :email).count).to eq(1)
+    sign_out :user
+    sign_in admin
+    post resend_email_cfdi_invoice_path(invoice)
+    expect(response).to redirect_to(cfdi_invoice_path(invoice))
+    expect(flash[:notice]).to eq(I18n.t("flash.cfdi_invoices.email_resend_requested"))
+    expect(invoice.operations.where(kind: :email).count).to eq(2)
+  end
+
+  it "muestra una factura emitida sin texto de emisión pendiente y con la tarjeta de documentos" do
+    invoice = create_proforma
+    issue = invoice.operations.sole
+    CfdiIssueLifecycle.claim(issue.id)
+    CfdiIssueLifecycle.confirm(issue.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+    sign_in admin
+    get cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.documents_pending"), sync_documents_cfdi_invoice_path(invoice))
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.issue_requested_hint"))
+  end
+end

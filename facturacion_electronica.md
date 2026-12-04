@@ -2,9 +2,9 @@
 
 ## Alcance y estado
 
-Este documento describe una **propuesta para implementación posterior**. Campos todavía no ofrece proformas, facturas, cuentas por cobrar, pagos ni integración con Facturador. No constituye asesoría fiscal: antes de emitir se deben validar los catálogos y disposiciones vigentes con el SAT, el PAC y la persona responsable fiscal.
+Este documento describe la implementación parcial y el diseño pendiente. Campos permite capturar y consultar proformas locales y solicitar su emisión mediante un flujo protegido, desactivado por defecto; no ofrece cuentas por cobrar ni pagos. No constituye asesoría fiscal: antes de emitir en producción se deben validar los catálogos y disposiciones vigentes con el SAT, el PAC y la persona responsable fiscal.
 
-La selección de servicios, proformas e integración para facturas emitidas desde Campos son parte del diseño objetivo. La importación general de facturas creadas en la web de Facturador se difiere a una fase posterior. Sin embargo, consultar al proveedor para conocer el resultado de una emisión o cancelación iniciada en Campos sí es necesario desde la primera fase de emisión.
+La selección manual de conceptos y proformas y la solicitud explícita de emisión están implementadas; el contrato de emisión todavía no se ha validado en sandbox ni está habilitado. La importación general de facturas creadas en la web y la conciliación de facturas se difieren; la conciliación futura se ejecutará únicamente en producción. La sincronización de XML/PDF de una factura identificada es independiente y está prevista desde la primera fase.
 
 La referencia a Desycon proviene del resumen proporcionado por el usuario; no se ha consultado su código. Sus configuraciones, series, valores predeterminados y reglas no se adoptan automáticamente.
 
@@ -27,37 +27,33 @@ El número de contenedor puede reutilizarse en ciclos distintos: se debe identif
 
 ### Decisiones acordadas
 
-- Administración selecciona **servicios individuales de un mismo cliente**, con filtros y agrupaciones por MBL, contenedor/ciclo o captura de carga general. Una agrupación facilita la búsqueda; no implica que deban seleccionarse todos sus servicios.
-- Cada servicio puede estar reservado en **una sola proforma activa**. Otra proforma no puede reservarlo simultáneamente, incluso ante solicitudes concurrentes.
-- Retirar un servicio o cancelar su proforma lo libera si no hay una emisión en curso o de resultado incierto ni una factura vigente asociada. Una emisión rechazada puede permitir corrección o liberación una vez confirmada su ausencia de timbrado; una cancelación solicitada no equivale a cancelación confirmada.
+- Administración selecciona un cliente y agrega conceptos manuales del catálogo, con cantidad entera positiva, precio unitario editable y descripción. Los precios editados no modifican el catálogo ni los cargos históricos.
+- Esta primera fase no vincula ni reserva cargos existentes: advertir que un servicio podría capturarse más de una vez. La selección agrupada y conciliación con cargos reales, incluidos MBL y carga general, se difieren.
+- Los precios no incluyen IVA: los conceptos con objeto `02` aplicarán IVA del 16 %; los de objeto `01` no llevarán ni desglosarán IVA, según la decisión del usuario. En el catálogo, `02` es la primera opción y el valor inicial; `01` sigue disponible. No cambiar silenciosamente datos ni cargos históricos.
 - Administración gestiona las proformas; el cliente consulta únicamente las suyas y sus importes autorizados. No se concede acceso al perfil fiscal administrativo por esa consulta.
 
-Una proforma es un documento comercial provisional, **no es un CFDI ni demuestra un pago**. Debe estar identificada como tal, mostrar conceptos y origen, moneda, subtotales y, solo cuando exista una regla fiscal aprobada, impuestos y total estimados. Debe indicar qué datos o importes siguen pendientes de validación.
+Una proforma es un documento comercial provisional, **no es un CFDI ni demuestra un pago**. Debe estar identificada como tal, mostrar conceptos, moneda, subtotal, IVA y total estimados, e indicar los datos o importes pendientes de validación.
 
-### Reserva, edición e historial propuestos
+El listado incluye «Nuevo CFDI» y una columna de correo con icono verde para envío aceptado y rojo para no enviado, pendiente o fallido; el detalle está disponible mediante etiqueta accesible y tooltip. El envío de correo tiene una base durable, pero permanece deshabilitado hasta validar el contrato. Si falta el correo o es inválido, no bloquea el timbrado y administración puede corregirlo y solicitar un reintento seguro.
 
-Persistir una relación entre servicio y línea de proforma con estado de reserva y sus eventos. Antes de guardar una selección, verificar bajo transacción que todos los servicios pertenecen al cliente, están habilitados, no están ya reservados ni facturados y conservan la versión esperada. Un índice único parcial o mecanismo equivalente en PostgreSQL debe hacer cumplir la exclusividad aun con solicitudes simultáneas; capturar el conflicto y explicar qué servicio dejó de estar disponible.
+El detalle muestra errores y secciones desplegables de eventos, payload y respuesta del proveedor. Administración y el cliente titular autorizado pueden consultar solo la información de esa factura, con campos de snapshots permitidos explícitamente y mensajes de error sanitizados.
 
-Guardar autor, fecha y versión de las líneas y del documento. Los cambios de precio o datos de origen posteriores no deben alterar silenciosamente una versión ya presentada; definir cuándo se actualiza una proforma editable y cuándo se crea una nueva versión. Al iniciar emisión, congelar una instantánea completa y bloquear la edición/liberación hasta conocer el resultado. Una proforma abandonada requiere cancelación o liberación administrativa explícita; no se ha acordado un vencimiento automático.
+### Edición e historial propuestos
 
-No asumir que un servicio admite facturación parcial: definir esa regla y, si se autoriza, el control transaccional de cantidades disponibles antes de implementarla. Cancelación fiscal, sustitución y notas de crédito requieren reglas específicas; nunca liberar un cargo únicamente por recibir una solicitud de cancelación.
+Guardar autor, fecha e instantáneas de las líneas y del receptor. Guardar no solicita ni encola emisión: administración debe revisarla y solicitarla explícitamente. Desde esa solicitud se bloquea la edición; durante una operación en curso o incierta se bloquean cambios y reemisiones. La corrección y nueva solicitud después de un rechazo aún no están implementadas. Cancelación fiscal, sustitución y notas de crédito requieren reglas específicas.
 
 ### Vista de saldo sin doble conteo
 
-Mostrar por separado, por cliente y moneda:
-
-1. **Servicios sin facturar:** cargos elegibles pendientes, identificando cuáles están reservados en una proforma.
-2. **Proformas:** documentos y sus importes provisionales; son otra vista de esos mismos cargos, no un cargo adicional.
-3. **Facturas y cuentas por cobrar:** importes de CFDI vigentes menos pagos y ajustes reconocidos según reglas aprobadas.
-
-Por ejemplo, un servicio pendiente de $1,000 incluido en una proforma de $1,000 sigue siendo **un solo** servicio pendiente de $1,000, no $2,000. Al facturarse, deja de contarse como pendiente de facturar y pasa al apartado facturado. Un total comercial combinado solo debe calcularse sobre categorías mutuamente excluyentes y con bases fiscales comparables; de lo contrario mostrar los apartados sin total combinado. Sin registro confiable de pagos y ajustes, mostrar «saldo por confirmar», no afirmar que el total facturado es deuda exigible.
+Sin vinculación de conceptos con cargos ni registro confiable de pagos, no sumar proformas y cargos como si fueran obligaciones independientes ni presentar sus totales como una cuenta por cobrar confiable. La conciliación de cargos y los saldos quedan para una fase posterior.
 
 ## Modelo y ciclo de vida propuestos
 
-La forma exacta de tablas y nombres queda para el diseño técnico futuro; no se ha creado ninguna migración.
+La migración de facturas, conceptos, operaciones y eventos se aplicó en desarrollo y pruebas con autorización. Hay modelos y políticas iniciales, captura, listado y detalle autorizados, preparación transaccional de conceptos y operación pendiente, cálculo provisional, construcción de payload, control del reclamo y despachador durable. La captura guarda proformas **sin emitirlas ni solicitar emisión**, como advierte la interfaz; no son CFDI. El precio inicial es la tarifa global del catálogo y debe revisarse manualmente cuando exista una tarifa especial.
 
-- **Servicio facturable:** identidad estable, cliente, estado, moneda, cantidades, precio, claves fiscales y referencia al origen. Puede adaptar el cargo existente de patio y futuras fuentes MBL o carga general; no confundirlo con `ServiceCatalogItem`. Decidir si se usa una entidad común o adaptadores sin duplicar la fuente de verdad.
-- **Proforma y líneas:** cliente, estado, versión, autor, servicio origen, reserva, cantidades e instantáneas comerciales. Una línea debe poder rastrearse al cargo y al origen operativo.
+Administración puede editar una proforma únicamente antes de solicitar su emisión, con control de versión y bloqueo transaccional. Cada cambio conserva la instantánea anterior y su autor en un evento; las claves del catálogo y los datos fiscales se actualizan con los vigentes al guardar. El detalle presenta el emisor, receptor y totales para revisión y un botón de solicitud, deshabilitado si faltan datos o banderas. La solicitud congela el emisor y la versión de proforma, registra al solicitante y no significa que el proveedor haya emitido el CFDI. La edición posterior a un rechazo y la eliminación todavía no están implementadas. Existe una base para descargar y almacenar XML de facturas confirmadas, pero aún no está conectada a trabajos ni a la interfaz. El contrato de emisión, el correo y la sincronización completa de documentos requieren validación en sandbox. Cualquier ejecución de la migración en otros ambientes requiere autorización explícita.
+
+- **Servicio facturable futuro:** identidad estable, cliente, estado, moneda, cantidades, precio, claves fiscales y referencia al origen. No confundirlo con `ServiceCatalogItem`.
+- **Proforma y líneas:** cliente, estado, versión, autor y conceptos manuales con instantáneas comerciales. En esta fase no hay relación con cargos ni reserva.
 - **Factura y conceptos:** referencia a la proforma/versión y a sus servicios, receptor, emisor, moneda, totales, UUID, identificador del proveedor, estado fiscal e instantánea del payload y respuesta pertinente. No guardar secretos dentro de las instantáneas.
 - **Intentos y eventos:** identificador interno de operación, usuario o job, fechas, tipo, resultado, errores sanitizados y referencias remotas conocidas. Conservar evidencia de transiciones y evitar cambios o eliminaciones que borren la historia fiscal.
 - **Documentos:** XML timbrado, PDF y, cuando se obtenga, acuse de cancelación, vinculados a su comprobante con acceso autorizado. Un comprobante emitido no debe cambiarse in situ para corregir datos; definir cancelación/sustitución o ajuste fiscal con asesoría.
@@ -73,6 +69,8 @@ Estados orientativos, sujetos a diseño con AASM:
 
 Aplicar restricciones de claves foráneas, unicidad y bloqueo de filas según el modelo elegido. Separar las transacciones locales de las llamadas HTTP: no mantener bloqueos de base de datos durante la red.
 
+La interfaz prevé mostrar las etiquetas del portal: Pendiente, Emitido, Cancelado (Directo), Emitido (Espera Cancelación), Emitido (Cancelación Rechazada), Cancelado (Aceptado), Cancelado (Plazo Vencido) y Pendiente (Espera Generación). Los códigos y transiciones deben confirmarse con Facturador; los estados locales de procesamiento e incertidumbre son independientes y no deben presentarse como confirmaciones remotas.
+
 ## Requisitos fiscales y datos
 
 La factura CFDI 4.0 requiere, según el caso y la normativa vigente, información de emisor y receptor, conceptos, claves SAT, cantidades, valores, moneda, forma y método de pago, uso CFDI, impuestos y totales. El contrato de Facturador también usa datos como versión, fecha, tipo de comprobante, exportación, lugar de expedición y serie.
@@ -82,11 +80,15 @@ La factura CFDI 4.0 requiere, según el caso y la normativa vigente, informació
 | Emisor | Falta configuración del emisor para Campos: RFC, nombre, régimen, lugar de expedición y demás datos exigibles. No tomar valores de Desycon ni de prueba para producción. |
 | Receptor | El perfil actual ofrece RFC, razón social, régimen, código postal, uso CFDI y datos de pago; validar situación fiscal y compatibilidad en el momento oportuno. |
 | Concepto | Patio aporta código/nombre, cantidad, precio, clave de producto, unidad y objeto de impuesto. Faltan fuentes y reglas equivalentes para MBL y carga general. |
-| Impuestos | Definir traslados, retenciones, base, tasa o cuota, exenciones, redondeo por concepto y totales; `tax_object` por sí solo no determina IVA. |
+| Impuestos | Aplicar IVA del 16 % a conceptos `02` y no desglosar impuestos en `01`. Validar con fiscal/PAC la clasificación de cada servicio, retenciones, excepciones y redondeos antes de emitir. |
 | Pago | El perfil asigna forma `99` cuando se selecciona PPD; verificar el conjunto de reglas aplicable para cada comprobante y pago con SAT/PAC. |
 | Documentos | Conservar el XML timbrado y su correspondencia con UUID y emisor; verificar que la representación PDF corresponde al comprobante. |
 
 Usar decimales, no punto flotante binario, y establecer precisión, escalas y redondeos aprobados antes de construir importes. La compatibilidad de régimen, uso, RFC, nombre y domicilio no queda garantizada por las validaciones actuales. Validar catálogos SAT, vigencia de claves, identidad fiscal y cambios normativos antes de producción.
+
+La referencia calcula subtotales e IVA con decimales, guarda importes de líneas y factura a dos decimales y expresa la tasa en el payload con seis decimales. Suma importes sin redondear para la factura, mientras que las líneas se guardan por separado a dos decimales; esto puede provocar diferencias de centavos. Definir y verificar con el PAC un criterio consistente por concepto y total antes de adoptarlo, sin copiar ciegamente ese comportamiento.
+
+Como base comercial provisional, `CfdiInvoiceEstimate` calcula con `BigDecimal`, redondea el IVA de cada concepto `02` a dos decimales mediante `ROUND_HALF_UP` y suma esos importes; los conceptos `01` no llevan impuesto. Rechaza cantidades no enteras, precios con más de dos decimales y desbordamientos. Este cálculo aún no está conectado a una interfaz ni habilita el timbrado; sus reglas y el tratamiento de importes que redondean a cero deben validarse con el PAC.
 
 ## Facturador: contrato verificado y puntos pendientes
 
@@ -111,15 +113,62 @@ La guía describe actualizar un comprobante pendiente con `PUT` usando `idCompro
 
 Separar credenciales, emisor, URLs, almacenamiento y flags de desarrollo/staging y producción. Los nombres de configuración propuestos son `FACTURADOR_USERNAME`, `FACTURADOR_PASSWORD_MD5`, `FACTURADOR_CLIENT_ID` y `FACTURADOR_CLIENT_SECRET`; inyectarlos desde variables o un gestor de secretos, nunca en código, ejemplos con valores reales ni logs. El formato MD5 es una exigencia de la referencia del proveedor, no una recomendación general para almacenar contraseñas.
 
+El cliente inicial lee esas cuatro variables y permite configurar los orígenes HTTPS mediante `FACTURADOR_AUTH_URL` y `FACTURADOR_BUSINESS_URL`. En desarrollo, pruebas y staging usa por defecto los orígenes sandbox documentados y restringe los hosts al dominio `stagefacturador.com`; producción exige URLs configuradas y rechaza ese dominio. No sigue redirecciones ni reintenta automáticamente las solicitudes HTTP. El cliente exige `FACTURADOR_ISSUE_ENABLED=true` para emitir. La antigua variable `FACTURADOR_FISCAL_VALIDATED` ya no se consulta; su eliminación no sustituye la revisión fiscal antes de producción. El job usa `FACTURADOR_ISSUER_RFC`, `FACTURADOR_ISSUER_NAME`, `FACTURADOR_ISSUER_TAX_REGIME` y `FACTURADOR_ISSUER_POSTAL_CODE`.
+
+Como en la referencia, en desarrollo y pruebas `dotenv-rails` carga los archivos locales `.env`, que Git ignora; restringir sus permisos y no compartirlos. Alternativamente, guardar las claves `username`, `password_md5`, `client_id` y `client_secret` bajo `facturador` en las credenciales cifradas de Rails del ambiente correspondiente. Las variables de entorno tienen prioridad incluso si están vacías; una credencial vacía se rechaza, no se sustituye silenciosamente. Las claves de descifrado y las credenciales cifradas locales de desarrollo/pruebas están ignoradas por Git. En staging y producción usar variables del entorno o credenciales cifradas apropiadas para ese ambiente; `dotenv-rails` no se carga allí. Las URL y banderas siguen configurándose por variables de entorno.
+
+Para configurar sandbox localmente, sin enviar secretos por chat, elegir una de estas opciones:
+
+- Crear `.env.development.local` con permisos restrictivos y asignar `FACTURADOR_USERNAME`, `FACTURADOR_PASSWORD_MD5`, `FACTURADOR_CLIENT_ID` y `FACTURADOR_CLIENT_SECRET`. Usar valores de prueba entregados por el proveedor; activar emisión solo para pruebas autorizadas y mantener el correo desactivado hasta validar su contrato.
+- Ejecutar `bin/rails credentials:edit --environment development` con un editor configurado y agregar:
+
+  ```yaml
+  facturador:
+    username: valor_de_prueba
+    password_md5: valor_md5_de_prueba
+    client_id: valor_de_prueba
+    client_secret: valor_de_prueba
+  ```
+
+  Sustituir los ejemplos directamente en el editor, sin compartirlos. Rails usa las credenciales específicas del ambiente cuando existen, en lugar de combinarlas con las credenciales globales; conservar allí también cualquier otra configuración necesaria para desarrollo. Guardar la clave de descifrado de manera segura, fuera de Git.
+
+Para el emisor de demostración en desarrollo se puede usar el archivo local `.env.development` (ignorado por Git), no la configuración productiva:
+
+```dotenv
+FACTURADOR_ISSUER_RFC='GOYA780416GM0'
+FACTURADOR_ISSUER_NAME='EMPRESA DEMOSTRACIÓN'
+FACTURADOR_ISSUER_TAX_REGIME='612'
+FACTURADOR_ISSUER_POSTAL_CODE='77500'
+FACTURADOR_SERIE='MZ'
+```
+
+Las variables ya exportadas y las de `.env.development.local` tienen prioridad; reiniciar el servidor después de cambiar archivos `.env`. `FACTURADOR_SERIE` es obligatoria: el payload envía `serie` y Facturador rechaza con `FAC100` si está vacía. `G03` es el uso CFDI del receptor, no un dato del emisor; se captura en el perfil fiscal del cliente. El worker usa la instantánea confirmada al solicitar y verifica que el RFC de la cuenta autenticada coincida con el emisor antes del reclamo. Los datos de demostración no sustituyen la validación fiscal ni las pruebas del proveedor.
+
+Cuando Facturador rechaza una emisión (`esValido:false` sin UUID), la operación queda `rejected` y la pantalla de la factura muestra cada error como `CODIGO: mensaje` tomado de `errores` de la respuesta del proveedor. La documentación pública solo muestra algunos códigos como ejemplo (p. ej. `FAC092`, `FAC106` y `FAC402` en cancelación; `FAC100` en emisión); no publica un catálogo completo, así que Campos no traduce códigos y muestra el mensaje del proveedor tal cual.
+
+El recuperador de emisión exige además `FACTURADOR_OUTBOX_ENABLED=true`; ambas banderas están desactivadas por defecto. Para pruebas autorizadas se pueden habilitar en sandbox con datos de prueba, preferentemente en un ambiente aislado. En producción deben permanecer desactivadas hasta validar el flujo, las reglas fiscales y el contrato con el PAC. El recuperador solo considera operaciones con una solicitud explícita registrada por administración: **las proformas existentes y las que se guardan actualmente no la generan**. En desarrollo, staging y producción, el programador de Solid Queue está configurado para revisar esas solicitudes cada minuto; requiere ejecutar el proceso de jobs. Active Job usa Solid Queue en desarrollo, producción y staging; desarrollo usa la base principal y los otros ambientes pueden tener una base separada. La intención se conserva en la base principal incluso si se pierde el encolado. El despacho puede publicarse de nuevo tras dos minutos, pero el reclamo serializado impide dos envíos fiscales. Se permiten como máximo tres intentos de autenticación y validación anteriores al reclamo; después se registra el fallo sin emitir. También se revalida el permiso del solicitante. Las operaciones pendientes con evidencia inconsistente se bloquean para revisión y no se despachan.
+
+Las tablas de Solid Queue se cargaron con autorización en la base local de desarrollo; la base de pruebas no las tiene. Se configuró el adaptador de Solid Queue en desarrollo, pero todavía no se ha iniciado un worker para esta configuración. En una base temporal aislada se probaron el programador y un worker real de Solid Queue con supervisor en modo `async`, PostgreSQL y un proveedor simulado sin acceso HTTP: se recuperó un despacho perdido, se procesó una tarea persistida durante una parada, y no se reenviaron operaciones inciertas ni interrumpidas tras el reclamo. La base temporal se eliminó al finalizar. La prueba no valida el modo `fork`, una base de cola separada ni la configuración del despliegue. Preparar tablas de cola en otras bases requiere autorización explícita antes de ejecutar migraciones o cargar esquemas.
+
+Si un proceso desaparece después de reclamar una emisión, esta permanece en procesamiento y no se reemite automáticamente. Su recuperación manual y la resolución segura de resultados inciertos aún no están implementadas; el estado no demuestra que el proveedor haya recibido o rechazado el CFDI. La captura todavía no solicita ni encola automáticamente la emisión.
+
+La descarga de XML exige además `FACTURADOR_DOCUMENT_SYNC_ENABLED=true`, desactivada por defecto. La base actual solo admite facturas confirmadas y valida estructura CFDI 4.0, UUID, RFC del emisor y receptor, moneda y total antes de almacenar el XML; no verifica criptográficamente el sello y no resuelve emisiones inciertas. No está conectada a acciones manuales ni automáticas y debe validarse con XML reales del sandbox antes de habilitarse.
+
+El envío de correo requiere `FACTURADOR_EMAIL_ENABLED=true`, `FACTURADOR_EMAIL_CONTRACT_VALIDATED=true` y `FACTURADOR_EMAIL_OUTBOX_ENABLED=true`, desactivadas por defecto. La confirmación de emisión registra una tarea en la base principal y el programador de Solid Queue la revisa cada minuto; la tarea se conserva si falla o se pierde el encolado. Un despacho puede repetirse tras dos minutos, pero el reclamo serializado impide enviar dos veces. Se permiten como máximo tres intentos de autenticación y consulta anteriores al reclamo. Los datos inconsistentes se bloquean para revisión y no detienen el despacho de otras facturas.
+
+El servicio consulta exclusivamente el UUID local y verifica el resumen, incluido RFC y total, antes de reclamar el envío; registra el destinatario fiscal actual y la solicitud antes del POST. Solo una respuesta explícitamente aceptada se marca como enviada. Una respuesta ambigua o un fallo posterior al POST queda incierto y bloquea reenvíos; una interrupción tras el reclamo permanece en procesamiento y también requiere revisión. El correo inválido se registra como fallo sin afectar la emisión.
+
+Administración puede revisar el perfil fiscal y solicitar desde el detalle de la factura un nuevo intento si todos los intentos anteriores tienen evidencia de fallo antes del POST. Se conserva el historial, el solicitante y la referencia al intento anterior; solicitudes simultáneas u obsoletas no crean duplicados. Se revalida el rol de quien solicitó el reintento antes del despacho y del reclamo; si fue revocado, la operación se bloquea para revisión. No se ofrece reintento para envíos inciertos, en proceso, exitosos o sin evidencia suficiente. La solicitud queda pendiente mientras las banderas estén deshabilitadas. Faltan validar el contrato y sus respuestas en sandbox y verificar la configuración real de despliegue antes de habilitarlas.
+
 Proteger tokens y refresh tokens, serializar su renovación cuando corresponda y evitar filtrarlos en excepciones, métricas o trazas. Configurar banderas independientes para emisión, acciones manuales, conciliación, REP y correo, desactivadas por defecto hasta su validación. Minimizar y proteger datos fiscales, payloads, respuestas y documentos; definir cifrado, acceso por rol, retención y auditoría con el responsable del negocio.
 
-### Emisión segura y conciliación mínima
+### Emisión segura y documentos
 
-1. Validar cliente, servicios reservados, perfil fiscal, importes y permisos. Dentro de una transacción, congelar instantáneas, registrar el intento y marcar la selección no editable; impedir otro intento concurrente.
+1. Validar cliente, conceptos manuales, perfil fiscal, importes y permisos. Dentro de una transacción, congelar instantáneas, registrar el intento y marcar la proforma no editable; impedir otro intento concurrente.
 2. Encolar un job identificable y persistente después de confirmar la transacción. Ejecutar la llamada HTTP fuera de la transacción; registrar resultado sin secretos.
-3. Ante rechazo concluyente, conservar errores y habilitar corrección o liberación según el estado. Ante respuesta confirmada, persistir UUID, identificador remoto y estado, y obtener los documentos.
-4. Ante timeout, caída después del envío o respuesta ambigua, conservar estado **incierto** y mantener la reserva. Consultar el proveedor, validar identidad y contenido del comprobante y solo resolver con evidencia concluyente; si no es posible correlacionar inequívocamente, escalar a revisión humana. No reemitir automáticamente.
-5. Reconciliar cancelaciones pendientes hasta obtener el estado definitivo; conservar solicitudes, respuestas y evidencia. Revisar también cambios externos de estado de comprobantes originados en Campos.
+3. Ante rechazo definitivo, conservar errores y permitir corregir y solicitar nuevamente. Ante respuesta confirmada, persistir UUID, identificador remoto y estado, obtener documentos y encolar el correo.
+4. Ante timeout, caída después del envío o respuesta ambigua, conservar estado **incierto** y bloquear nuevas emisiones. Sugerir la sincronización manual de XML/PDF cuando exista un UUID validado; sin UUID la referencia no puede descargarlos y el bloqueo permanece hasta una verificación concluyente con el proveedor. La ausencia de documentos no demuestra que no exista una factura.
+5. La sincronización automática y manual de documentos debe ser idempotente y nunca reemitir; registrar errores por documento y validar UUID, contenido y acceso. La conciliación de estados y cancelaciones queda para una fase posterior solo en producción.
 
 La documentación consultada no demuestra una clave de idempotencia remota ni un mecanismo infalible para buscar por identificador local. Un identificador propio, bloqueo local y búsqueda por fecha/cliente/importes **no prueban** por sí solos que no exista un CFDI duplicado. Confirmar con el proveedor cómo correlacionar y consultar intentos; si no existe garantía suficiente, el resultado ambiguo requiere intervención manual antes de cualquier nuevo envío.
 
@@ -133,12 +182,22 @@ Definir con asesoría fiscal cuándo corresponde REP, parciales, fechas, monedas
 
 ## Ambientes, validación y pruebas
 
-Los datos de emisor y receptores de demostración suministrados para desarrollo/staging corresponden a los publicados en las guías de [autenticación](https://apidocs.facturador.com/emision/autenticacion/) y [emisión](https://apidocs.facturador.com/emision/emitir-cfdis/). Utilizar esos datos solo en pruebas autorizadas; el uso CFDI `G03` indicado en la referencia del usuario y cada combinación de régimen/uso deben validarse con el PAC. No cargar perfiles por defecto ni usar estos datos como configuración productiva. Las credenciales de prueba publicadas por el proveedor tampoco deben copiarse a archivos o logs del proyecto.
+Los datos de emisor y receptores de demostración suministrados para desarrollo/staging corresponden a los publicados en las guías de [autenticación](https://apidocs.facturador.com/emision/autenticacion/) y [emisión](https://apidocs.facturador.com/emision/emitir-cfdis/). Utilizar esos datos solo en pruebas autorizadas; el uso CFDI `G03` indicado en la referencia del usuario y cada combinación de régimen/uso deben validarse con el PAC. No cargar perfiles por defecto ni usar estos datos como configuración productiva. Las credenciales de prueba tampoco deben copiarse a archivos versionados ni a logs.
+
+| Tipo | RFC | Nombre | Régimen | Uso CFDI | Código postal |
+| --- | --- | --- | --- | --- | --- |
+| Emisor | GOYA780416GM0 | EMPRESA DEMOSTRACIÓN | 612 | G03 | 77500 |
+| Receptor | EKU9003173C9 | ESCUELA KEMPER URGATE | 601 | G03 | 06370 |
+| Receptor | H&E951128469 | HERRERIA & ELECTRICOS | 601 | G03 | 06370 |
+| Receptor | EWE1709045U0 | ESCUELA WILSON ESQUIVEL | 622 | G03 | 94915 |
+| Receptor | FUNK671228PH6 | KARLA FUENTE NOLASCO | 605 | G03 | 06370 |
+
+El uso CFDI corresponde al receptor; el valor del emisor se conserva aquí tal como fue proporcionado y no debe enviarse como atributo fiscal del emisor sin validación del contrato.
 
 Pruebas futuras mínimas:
 
-- Selección por origen, cliente y ciclo; acceso denegado entre clientes y ausencia de acceso indebido a datos fiscales. Los servicios MBL y generales solo se prueban cuando tengan una fuente real implementada.
-- Reserva exclusiva concurrente; liberar al retirar/cancelar; impedir liberación durante emisión incierta; conflicto visible; saldos que no suman dos veces servicios reservados.
+- Captura manual, cantidades enteras, IVA, acceso denegado entre clientes y ausencia de acceso indebido a datos fiscales.
+- Carreras entre edición, eliminación y reclamo; bloqueo de reemisiones inciertas y advertencia de posibles conceptos duplicados.
 - Cambios de tarifa o perfil después de una versión de proforma y después del timbrado; preservar instantáneas y trazabilidad.
 - Con mocks: autenticación y refresh, vencimiento, rechazo HTTP y de negocio, timbrado exitoso, timeout antes/después del envío, reintentos de jobs y concurrencia sin CFDI duplicados.
 - Cancelación directa, pendiente, rechazada, confirmada e incierta; sustitución cuando corresponda; sin liberar cargos antes de resolución segura.
@@ -148,13 +207,13 @@ Pruebas futuras mínimas:
 
 ## Fases posteriores y criterios de aceptación
 
-Estas fases no autorizan implementación ni ejecución de migraciones:
+La implementación fue aprobada; cada migración requiere autorización explícita antes de ejecutarse:
 
 1. **Definición de negocio y fiscal:** aprobar origen y tarifa de cada servicio, reglas de impuestos, permisos, pagos, cancelación, facturación parcial y tratamiento de cargos manuales. Criterio: matriz de reglas, responsables y ejemplos revisados.
-2. **Servicios facturables y proformas:** exponer fuentes reales, selección agrupada y reserva exclusiva transaccional; auditar versiones y mostrar saldos sin duplicados. Criterio: pruebas de concurrencia, liberación, aislamiento y totales aprobadas.
-3. **Emisión controlada:** configurar Facturador por ambiente; jobs, snapshots, emisión y conciliación segura de intentos; XML/PDF. Criterio: pruebas de contrato y sandbox aprobadas, sin reemisión ciega y con resolución manual de incertidumbre.
+2. **Proformas manuales:** capturar conceptos del catálogo sin vincular cargos; auditar versiones y advertir posibles duplicados. Criterio: pruebas de concurrencia, aislamiento y totales aprobadas.
+3. **Emisión controlada:** configurar Facturador por ambiente; jobs, snapshots, emisión, correo y sincronización XML/PDF. Criterio: pruebas de contrato y sandbox aprobadas, sin reemisión ciega y con resolución manual de incertidumbre.
 4. **Cancelaciones y cobros/REP:** incorporar estados, controles, documentos y reglas fiscales aprobadas. Criterio: flujos de aceptación/rechazo, pagos parciales y XML/REP verificados con PAC.
-5. **Conciliación externa ampliada:** importar facturas creadas fuera de Campos y asociarlas mediante revisión o reglas aprobadas. Criterio: importación repetible, sin duplicados y sin asignación ambigua.
+5. **Conciliación futura, solo en producción:** conciliar estados e importar facturas creadas fuera de Campos mediante revisión o reglas aprobadas. Criterio: importación repetible, sin duplicados y sin asignación ambigua.
 6. **Producción:** validación de emisor real, credenciales y URL de producción, revisión fiscal, permisos, respaldos, monitoreo, contingencias y activación progresiva por bandera.
 
 Cada migración futura debe presentarse al usuario y requiere autorización explícita antes de ejecutarse, incluso en desarrollo o pruebas. La edición y baja manual de servicios, y su convivencia con cargos automáticos inmutables, requieren diseño y autorización separados.

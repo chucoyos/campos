@@ -1,0 +1,219 @@
+<div class="mx-auto w-full max-w-5xl space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="space-y-2">
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl"><%= cfdi_heading(@invoice) %></h1>
+        <% appearance = cfdi_status_appearance(@invoice) %>
+        <span class="inline-flex items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium <%= appearance[:classes] %>" role="status">
+          <%= material_icon appearance[:icon] %>
+          <%= t(@invoice.status_queued? && @issue_requested ? "cfdi_invoices.ui.issue_requested_status" : "cfdi_invoices.ui.status_labels.#{@invoice.status}") %>
+        </span>
+        <% if @invoice.operations.any?(&:kind_email?) %>
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700" title="<%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(@invoice)}") %>">
+            <%= material_icon cfdi_mail_icon(@invoice) %>
+            <span class="sr-only"><%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(@invoice)}") %></span>
+          </span>
+        <% end %>
+      </div>
+      <% if @invoice.uuid.present? %>
+        <p class="break-all font-mono text-sm text-slate-600"><%= t("cfdi_invoices.ui.uuid_short") %>: <%= @invoice.uuid %></p>
+      <% end %>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <% if policy(@invoice).update? %>
+        <%= link_to edit_cfdi_invoice_path(@invoice), class: "flex min-h-12 items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+          <%= material_icon "edit" %> <%= t("cfdi_invoices.ui.edit") %>
+        <% end %>
+      <% end %>
+      <%= link_to t("cfdi_invoices.ui.title"), cfdi_invoices_path, class: "flex min-h-12 items-center rounded-full px-5 font-medium text-sky-800 hover:bg-sky-50" %>
+    </div>
+  </div>
+  <% if @invoice.status_queued? || @invoice.status_rejected? %>
+    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900"><%= t("cfdi_invoices.ui.not_cfdi") %></p>
+  <% end %>
+  <% if @invoice.status_queued? && !@issue_requested %>
+    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900"><%= t("cfdi_invoices.ui.show_pending_hint") %></p>
+  <% end %>
+  <% if @invoice.status_queued? && @issue_requested %>
+    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t("cfdi_invoices.ui.issue_requested_hint") %></p>
+  <% end %>
+  <% if @invoice.status_processing? || @invoice.status_uncertain? %>
+    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t(@invoice.status_processing? ? "cfdi_invoices.ui.processing_warning" : "cfdi_invoices.ui.uncertain_warning") %></p>
+  <% end %>
+  <% unless @invoice.status_issued? %>
+    <p class="rounded-2xl bg-slate-100 p-4 text-slate-700"><%= t("cfdi_invoices.ui.estimate_warning") %></p>
+  <% end %>
+  <section class="space-y-3 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+    <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.serie") %></dt>
+        <dd class="font-mono text-lg text-slate-900"><%= cfdi_serie(@invoice) || "—" %></dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.folio") %></dt>
+        <dd class="font-mono text-lg text-slate-900"><%= cfdi_folio(@invoice) || "—" %></dd>
+      </div>
+      <div class="sm:col-span-2">
+        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.client") %></dt>
+        <dd class="text-lg text-slate-900"><%= @invoice.client.name %></dd>
+      </div>
+    </dl>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[700px] text-left text-sm">
+        <thead class="bg-slate-100"><tr>
+          <th class="p-3"><%= t("cfdi_invoices.ui.service") %></th>
+          <th class="p-3"><%= t("cfdi_invoices.ui.description") %></th>
+          <th class="p-3"><%= t("cfdi_invoices.ui.quantity") %></th>
+          <th class="p-3"><%= t("cfdi_invoices.ui.price") %></th>
+          <th class="p-3"><%= t("cfdi_invoices.ui.subtotal") %></th>
+          <th class="p-3"><%= t("cfdi_invoices.ui.tax") %></th>
+          <th class="p-3"><%= t("cfdi_invoices.ui.total") %></th>
+        </tr></thead>
+        <tbody><% @invoice.lines.each do |line| %>
+          <tr class="border-t border-slate-100">
+            <td class="p-3">
+              <%= line.service_name %>
+              <span class="block text-xs text-slate-600"><%= t("yard_service_charges.sat_details", product: line.sat_product_code, unit: line.sat_unit_code, tax: line.tax_object) %></span>
+            </td>
+            <td class="whitespace-pre-line p-3"><%= line.description %></td>
+            <td class="p-3"><%= line.quantity %></td><td class="p-3"><%= cfdi_money(line.unit_price) %></td>
+            <td class="p-3"><%= cfdi_money(line.subtotal) %></td><td class="p-3"><%= cfdi_money(line.tax_amount) %></td>
+            <td class="p-3"><%= cfdi_money(line.total) %></td>
+          </tr>
+        <% end %></tbody>
+      </table>
+    </div>
+    <dl class="ml-auto w-full max-w-xs space-y-1">
+      <div class="flex justify-between"><dt><%= t("cfdi_invoices.ui.subtotal") %></dt><dd><%= cfdi_money(@invoice.subtotal) %></dd></div>
+      <div class="flex justify-between"><dt><%= t("cfdi_invoices.ui.tax") %></dt><dd><%= cfdi_money(@invoice.tax_amount) %></dd></div>
+      <div class="flex justify-between font-bold"><dt><%= t("cfdi_invoices.ui.total") %></dt><dd><%= cfdi_money(@invoice.total) %> MXN</dd></div>
+    </dl>
+  </section>
+  <% if @issuer && @issue_operation && !@issue_requested && @issue_operation.status_pending? %>
+    <section class="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="text-xl font-semibold"><%= t("cfdi_invoices.ui.issue_review") %></h2>
+      <p class="text-sm text-slate-700"><%= t("cfdi_invoices.ui.issue_review_hint") %></p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <h3 class="font-semibold"><%= t("cfdi_invoices.ui.issuer") %></h3>
+          <dl>
+            <% @issuer.each do |key, value| %>
+              <div><dt class="inline font-medium"><%= t("cfdi_invoices.ui.issuer_fields.#{key}") %>:</dt> <dd class="inline break-words"><%= value.presence || t("cfdi_invoices.ui.not_configured") %></dd></div>
+            <% end %>
+          </dl>
+        </div>
+        <div>
+          <h3 class="font-semibold"><%= t("cfdi_invoices.ui.receiver") %></h3>
+          <dl>
+            <% %w[rfc legal_name tax_regime_code cfdi_use_code postal_code payment_form_code payment_method_code].each do |key| %>
+              <div><dt class="inline font-medium"><%= t("cfdi_invoices.ui.receiver_fields.#{key}") %>:</dt> <dd class="inline break-words"><%= @invoice.receiver_snapshot[key].presence || t("cfdi_invoices.ui.not_configured") %></dd></div>
+            <% end %>
+          </dl>
+        </div>
+      </div>
+      <% issue_available = CfdiIssueOutbox.enabled? && @issuer.values.none?(&:blank?) %>
+      <% unless issue_available %><p class="text-amber-900"><%= t("cfdi_invoices.ui.issue_unavailable") %></p><% end %>
+      <%= button_to request_issue_cfdi_invoice_path(@invoice),
+          params: { lock_version: @invoice.lock_version, issuer: @issuer },
+          disabled: !issue_available,
+          form: { data: { turbo_confirm: t("cfdi_invoices.ui.issue_confirm"), turbo_confirm_tone: "danger" } },
+          class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" do %>
+        <%= material_icon "receipt_long" %> <%= t("cfdi_invoices.ui.issue_button") %>
+      <% end %>
+    </section>
+  <% end %>
+  <% if @invoice.status_rejected? && policy(@invoice).retry_issue? && @issuer && @issue_operation&.status_failed? %>
+    <section class="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="text-xl font-semibold"><%= t("cfdi_invoices.ui.issue_retry_title") %></h2>
+      <p class="text-sm text-slate-700"><%= t("cfdi_invoices.ui.issue_retry_hint") %></p>
+      <% issue_available = CfdiIssueOutbox.enabled? && @issuer.values.none?(&:blank?) %>
+      <% unless issue_available %><p class="text-amber-900"><%= t("cfdi_invoices.ui.issue_unavailable") %></p><% end %>
+      <%= button_to retry_issue_cfdi_invoice_path(@invoice),
+          params: { lock_version: @invoice.lock_version, issuer: @issuer },
+          disabled: !issue_available,
+          form: { data: { turbo_confirm: t("cfdi_invoices.ui.issue_retry_confirm"), turbo_confirm_tone: "danger" } },
+          class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-amber-500 px-5 font-medium text-slate-900 transition-all duration-200 ease-out hover:bg-amber-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" do %>
+        <%= material_icon "refresh" %> <%= t("cfdi_invoices.ui.issue_retry_button") %>
+      <% end %>
+    </section>
+  <% end %>
+  <% current_errors = cfdi_current_errors(@invoice) %>
+  <% if current_errors.any? %>
+    <section class="space-y-2 rounded-3xl bg-red-50 p-5 text-red-900 shadow-sm" role="alert">
+      <h2 class="flex items-center gap-2 font-semibold"><%= material_icon "error" %> <%= t("cfdi_invoices.ui.errors") %></h2>
+      <ul class="list-disc space-y-1 pl-5 text-sm"><% current_errors.each do |error| %><li><%= error %></li><% end %></ul>
+    </section>
+  <% end %>
+  <% if @invoice.status_issued? %>
+    <section class="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="flex items-center gap-2 text-xl font-semibold"><%= material_icon "description" %> <%= t("cfdi_invoices.ui.documents") %></h2>
+      <p class="text-sm text-slate-700"><%= t("cfdi_invoices.ui.documents_hint") %></p>
+      <% if @invoice.xml_file.attached? || @invoice.pdf_file.attached? %>
+        <div class="flex flex-wrap gap-2">
+          <% if @invoice.xml_file.attached? %>
+            <%= link_to download_cfdi_invoice_path(@invoice, type: "xml"), data: { turbo: false },
+                class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-sky-800 px-5 font-medium text-sky-800 transition-all duration-200 ease-out hover:bg-sky-50 active:scale-95" do %>
+              <%= material_icon "code" %> <%= t("cfdi_invoices.ui.download_xml") %>
+            <% end %>
+          <% end %>
+          <% if @invoice.pdf_file.attached? %>
+            <%= link_to download_cfdi_invoice_path(@invoice, type: "pdf"), data: { turbo: false },
+                class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-sky-800 px-5 font-medium text-sky-800 transition-all duration-200 ease-out hover:bg-sky-50 active:scale-95" do %>
+              <%= material_icon "picture_as_pdf" %> <%= t("cfdi_invoices.ui.download_pdf") %>
+            <% end %>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="rounded-2xl bg-slate-100 p-4 text-slate-700"><%= t("cfdi_invoices.ui.documents_pending") %></p>
+      <% end %>
+      <% if policy(@invoice).sync_documents? %>
+        <%= button_to sync_documents_cfdi_invoice_path(@invoice),
+            class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+          <%= material_icon "sync" %> <%= t("cfdi_invoices.ui.sync_documents") %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+  <% latest_email = cfdi_latest_operation(@invoice, :email) %>
+  <% if @invoice.status_issued? || latest_email %>
+    <section class="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="flex items-center gap-2 text-xl font-semibold"><%= material_icon "mail" %> <%= t("cfdi_invoices.ui.email_card") %></h2>
+      <p class="text-sm text-slate-700"><%= t("cfdi_invoices.ui.email_auto_hint") %></p>
+      <p><strong><%= t("cfdi_invoices.ui.mail") %>:</strong> <%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(@invoice)}") %></p>
+      <% if policy(@invoice).retry_email? && CfdiEmailRetry.retryable?(@invoice, latest_email) %>
+        <div class="space-y-3 rounded-2xl bg-amber-50 p-4 text-amber-900">
+          <p><%= t("cfdi_invoices.ui.email_retry_hint") %></p>
+          <% profile_path = @invoice.client.client_fiscal_profile ? edit_client_fiscal_profile_path(@invoice.client) : new_client_fiscal_profile_path(@invoice.client) %>
+          <%= link_to t("cfdi_invoices.ui.edit_fiscal_profile"), profile_path, class: "inline-flex min-h-12 items-center font-medium underline" %>
+          <%= button_to retry_email_cfdi_invoice_path(@invoice), params: { email_operation_id: latest_email.id },
+              class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+            <%= material_icon "forward_to_inbox" %> <%= t("cfdi_invoices.ui.retry_email") %>
+          <% end %>
+        </div>
+      <% elsif policy(@invoice).resend_email? && CfdiEmailResend.resendable?(@invoice) %>
+        <div class="space-y-3 rounded-2xl bg-sky-50 p-4 text-sky-900">
+          <p><%= t("cfdi_invoices.ui.resend_email_hint") %></p>
+          <%= button_to resend_email_cfdi_invoice_path(@invoice),
+              class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+            <%= material_icon "forward_to_inbox" %> <%= t("cfdi_invoices.ui.resend_email") %>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+  <details class="rounded-2xl bg-white p-5 shadow-sm">
+    <summary class="cursor-pointer font-semibold"><%= t("cfdi_invoices.ui.events") %></summary>
+    <% if @events.empty? %><p class="mt-3 text-slate-600"><%= t("cfdi_invoices.ui.no_data") %></p><% end %>
+    <ul class="mt-3 space-y-2"><% @events.each do |event| %>
+      <li><%= l(event.created_at, format: :short) %> — <%= t("cfdi_invoices.ui.events_labels.#{event.kind}", default: t("cfdi_invoices.ui.unknown_event")) %></li>
+    <% end %></ul>
+  </details>
+  <% issue = @invoice.operations.select(&:kind_issue?).max_by(&:attempt) %>
+  <% [[t("cfdi_invoices.ui.payload"), issue && cfdi_request_snapshot(issue)], [t("cfdi_invoices.ui.response"), issue && cfdi_response_snapshot(issue)]].each do |label, snapshot| %>
+    <details class="rounded-2xl bg-white p-5 shadow-sm">
+      <summary class="cursor-pointer font-semibold"><%= label %></summary>
+      <% if snapshot.present? %><pre class="mt-3 overflow-x-auto whitespace-pre-wrap break-all text-sm"><%= JSON.pretty_generate(snapshot) %></pre>
+      <% else %><p class="mt-3 text-slate-600"><%= t("cfdi_invoices.ui.no_data") %></p><% end %>
+    </details>
+  <% end %>
+</div>
