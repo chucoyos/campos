@@ -18,7 +18,6 @@ class CfdiInvoicesController < ApplicationController
   def new
     authorize CfdiInvoice
     @client_id = params[:client_id]
-    @lines = [ { quantity: "1" } ]
     load_options
   end
 
@@ -68,6 +67,17 @@ class CfdiInvoicesController < ApplicationController
     @error = t("cfdi_invoices.ui.invalid_values")
     load_options
     render :edit, status: :unprocessable_entity
+  end
+
+  def destroy
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice
+    CfdiInvoicePreparation.destroy(actor: current_user, invoice_id: @invoice.id)
+    redirect_to cfdi_invoices_path, notice: t("flash.cfdi_invoices.destroyed")
+  rescue CfdiInvoicePreparation::NotEditable => error
+    redirect_to @invoice, alert: error.message
+  rescue CfdiInvoicePreparation::Error => error
+    redirect_to cfdi_invoices_path, alert: error.message
   end
 
   def retry_email
@@ -201,7 +211,9 @@ class CfdiInvoicesController < ApplicationController
   def load_options
     @clients = Client.order(:name, :id)
     @services = ServiceCatalogItem.active.order(:name, :id)
-    @lines = [ { quantity: "1" } ] if @lines.blank?
+    @lines ||= []
+    @line_services = ServiceCatalogItem.where(id: @lines.filter_map { |line| line[:service_catalog_item_id].presence })
+                                       .index_by(&:id)
   end
 
   def parse_lines(value)

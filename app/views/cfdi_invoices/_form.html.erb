@@ -1,43 +1,60 @@
 <div class="mx-auto w-full max-w-5xl">
-  <h1 class="mb-6 text-2xl font-bold text-slate-900"><%= t(@invoice ? "cfdi_invoices.ui.edit" : "cfdi_invoices.ui.new") %></h1>
-  <div class="mb-4 space-y-2 rounded-2xl bg-amber-50 p-4 text-amber-900" role="status">
-    <p><%= t("cfdi_invoices.ui.pending_warning") %></p>
-    <p><%= t("cfdi_invoices.ui.duplicate_warning") %></p>
-    <% if @invoice %><p><%= t("cfdi_invoices.ui.edit_hint") %></p><% end %>
+  <div class="mb-6 mt-10 flex items-start gap-4">
+    <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-900">
+      <%= material_icon "receipt_long" %>
+    </span>
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900"><%= t(@invoice ? "cfdi_invoices.ui.edit" : "cfdi_invoices.ui.new") %></h1>
+      <p class="mt-1 text-sm text-slate-600"><%= t(@invoice ? "cfdi_invoices.ui.edit_description" : "cfdi_invoices.ui.new_description") %></p>
+    </div>
   </div>
-  <% if @error.present? %><div class="mb-4 rounded-2xl bg-red-50 p-4 text-red-700" role="alert"><%= @error %></div><% end %>
-  <%= form_with url: (@invoice || cfdi_invoices_path), method: (@invoice ? :patch : :post), scope: :cfdi_invoice, class: "space-y-5 rounded-3xl bg-white p-5 shadow-sm sm:p-8",
+  <% if @error.present? %>
+    <div class="mb-4 flex gap-3 rounded-3xl bg-red-50 p-5 text-red-700" role="alert">
+      <%= material_icon "error", classes: "shrink-0" %>
+      <span><%= @error %></span>
+    </div>
+  <% end %>
+  <%= form_with url: (@invoice || cfdi_invoices_path), method: (@invoice ? :patch : :post), scope: :cfdi_invoice, class: "space-y-6 rounded-3xl bg-white p-5 shadow-sm sm:p-8",
       data: { controller: "cfdi-form" } do %>
     <% if @invoice %><%= hidden_field_tag "cfdi_invoice[lock_version]", @lock_version %><% end %>
     <div>
-      <%= label_tag "cfdi_client", t("cfdi_invoices.ui.client"), class: "mb-1 block text-sm font-medium" %>
+      <%= label_tag "cfdi_client", safe_join([ material_icon("person", classes: "text-sky-800"), t("cfdi_invoices.ui.client") ]),
+          class: "mb-1 flex items-center gap-2 text-sm font-medium text-slate-700" %>
       <%= select_tag "cfdi_invoice[client_id]", options_from_collection_for_select(@clients, :id, :name, @client_id),
           include_blank: t("cfdi_invoices.ui.select"), id: "cfdi_client", required: true,
-          class: "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3" %>
+          class: "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 transition-colors focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-200" %>
     </div>
-    <div data-cfdi-form-target="lines" class="space-y-4">
-      <% @lines.each_with_index do |line, index| %><%= render "line", line: line, index: index %><% end %>
-    </div>
-    <template data-cfdi-form-target="template"><%= render "line", line: { quantity: "1" }, index: "NEW_RECORD" %></template>
-    <button type="button" data-action="cfdi-form#add" class="flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-100 px-5 font-medium text-sky-900 transition-all duration-200 ease-out hover:bg-sky-200 active:scale-95">
-      <%= material_icon "add" %> <%= t("cfdi_invoices.ui.add_line") %>
-    </button>
-    <p class="text-sm text-slate-600"><%= t("cfdi_invoices.ui.normalization") %></p>
-    <p class="text-sm text-slate-600"><%= t("cfdi_invoices.ui.pricing_hint") %></p>
-    <div class="rounded-2xl bg-slate-100 p-4" aria-live="polite">
-      <p class="text-sm text-slate-600"><%= t("cfdi_invoices.ui.preview_note") %></p>
-      <p data-cfdi-form-target="unavailable" class="mt-2 text-sm text-slate-700"><%= t("cfdi_invoices.ui.preview_unavailable") %></p>
-      <dl data-cfdi-form-target="totals" class="mt-2 hidden space-y-1">
-        <div class="flex justify-between gap-4"><dt><%= t("cfdi_invoices.ui.subtotal") %></dt><dd data-cfdi-form-target="subtotal"></dd></div>
-        <div class="flex justify-between gap-4"><dt><%= t("cfdi_invoices.ui.tax") %></dt><dd data-cfdi-form-target="tax"></dd></div>
-        <div class="flex justify-between gap-4 font-bold"><dt><%= t("cfdi_invoices.ui.total") %></dt><dd data-cfdi-form-target="total"></dd></div>
+    <%= render "line_editor" %>
+    <template data-cfdi-form-target="template"><%= render "line_item", line: {}, index: "NEW_RECORD" %></template>
+    <div class="rounded-3xl bg-sky-50 p-5" aria-live="polite">
+      <h2 class="mb-3 font-medium text-slate-900"><%= t("cfdi_invoices.ui.added_lines") %></h2>
+      <p data-cfdi-form-target="empty" class="text-sm text-slate-600"><%= t("cfdi_invoices.ui.no_added_lines") %></p>
+      <div data-cfdi-form-target="items" class="space-y-3 data-[empty]:hidden lg:grid lg:grid-cols-[2.5rem_5rem_7.5rem_minmax(0,1fr)_6.5rem_7rem_5rem] lg:gap-x-3 lg:space-y-0 lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white">
+        <div class="hidden border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-600 lg:grid lg:rounded-t-2xl lg:col-span-full lg:grid-cols-subgrid lg:items-center">
+          <span><%= t("cfdi_invoices.ui.line_columns.number") %></span>
+          <span class="text-right"><%= t("cfdi_invoices.ui.line_columns.quantity") %></span>
+          <span><%= t("cfdi_invoices.ui.line_columns.unit") %></span>
+          <span><%= t("cfdi_invoices.ui.line_columns.concept") %></span>
+          <span><%= t("cfdi_invoices.ui.line_columns.tax") %></span>
+          <span class="text-right"><%= t("cfdi_invoices.ui.line_columns.amount") %></span>
+          <span class="text-center"><%= t("cfdi_invoices.ui.line_columns.options") %></span>
+        </div>
+        <% @lines.each_with_index do |line, index| %><%= render "line_item", line: line, index: index %><% end %>
+      </div>
+      <p data-cfdi-form-target="unavailable" class="mt-3 text-sm text-slate-700"><%= t("cfdi_invoices.ui.preview_unavailable") %></p>
+      <dl data-cfdi-form-target="totals" class="mt-3 hidden space-y-2 border-t border-sky-100 pt-3">
+        <div class="flex justify-between gap-4"><dt class="text-slate-600"><%= t("cfdi_invoices.ui.subtotal") %></dt><dd data-cfdi-form-target="subtotal"></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-600"><%= t("cfdi_invoices.ui.tax") %></dt><dd data-cfdi-form-target="tax"></dd></div>
+        <div class="flex justify-between gap-4 text-lg font-medium text-sky-950"><dt><%= t("cfdi_invoices.ui.total") %></dt><dd data-cfdi-form-target="total"></dd></div>
       </dl>
     </div>
-    <div class="flex flex-wrap gap-3">
-      <%= button_tag type: "submit", class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+    <div class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
+      <%= button_tag type: "submit", class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-6 font-medium text-white shadow-sm transition-all duration-200 ease-out hover:bg-sky-900 hover:shadow-md active:scale-95" do %>
         <%= material_icon "save" %> <%= t("cfdi_invoices.ui.save") %>
       <% end %>
-      <%= link_to t("shared.actions.cancel"), (@invoice || cfdi_invoices_path), class: "flex min-h-12 items-center rounded-full px-5 text-slate-700 hover:bg-slate-100" %>
+      <%= link_to (@invoice || cfdi_invoices_path), class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full px-5 font-medium text-sky-900 transition-all duration-200 ease-out hover:bg-sky-50 active:scale-95" do %>
+        <%= material_icon "close" %> <%= t("shared.actions.cancel") %>
+      <% end %>
     </div>
   <% end %>
 </div>

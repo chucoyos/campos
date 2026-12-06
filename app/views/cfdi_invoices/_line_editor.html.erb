@@ -1,0 +1,33 @@
+<% input_class = "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 transition-colors focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-200" %>
+<% label_class = "mb-1 flex items-center gap-2 text-sm font-medium text-slate-700" %>
+<fieldset data-cfdi-form-target="editor" class="space-y-4 rounded-3xl border border-slate-200 bg-slate-50 p-5">
+  <div class="grid gap-4 sm:grid-cols-3">
+    <div>
+      <%= label_tag "service_editor", safe_join([ material_icon("inventory_2", classes: "text-sky-800"), t("cfdi_invoices.ui.service") ]), class: label_class %>
+      <%= select_tag "service_editor",
+          options_for_select(@services.map { |s| [s.name, s.id, { data: { price: s.amount.to_s("F"), tax: s.tax_object, tax_label: cfdi_tax_label(s.tax_object), unit_label: ServiceCatalogItem::SAT_UNITS[s.sat_unit_code], description: s.name } }] }),
+          name: nil, include_blank: t("cfdi_invoices.ui.select"), id: "service_editor",
+          data: { action: "change->cfdi-form#selectService", cfdi_form_target: "service" }, class: input_class %>
+    </div>
+    <div>
+      <%= label_tag "quantity_editor", safe_join([ material_icon("numbers", classes: "text-sky-800"), t("cfdi_invoices.ui.quantity") ]), class: label_class %>
+      <%= number_field_tag "quantity_editor", "1", name: nil, id: "quantity_editor", min: 1, max: CfdiInvoiceEstimate::MAX_QUANTITY, step: 1,
+          data: { cfdi_form_target: "quantity" }, class: input_class %>
+    </div>
+    <div>
+      <%= label_tag "price_editor", safe_join([ material_icon("payments", classes: "text-sky-800"), t("cfdi_invoices.ui.price") ]), class: label_class %>
+      <%= number_field_tag "price_editor", nil, name: nil, id: "price_editor", min: 0, max: ServiceCatalogItem::MAX_AMOUNT.to_s("F"), step: "0.01",
+          data: { cfdi_form_target: "price" }, class: input_class %>
+    </div>
+  </div>
+  <div>
+    <%= label_tag "description_editor", safe_join([ material_icon("notes", classes: "text-sky-800"), t("cfdi_invoices.ui.description") ]), class: label_class %>
+    <%= text_area_tag "description_editor", nil, name: nil, id: "description_editor", rows: 2,
+        data: { cfdi_form_target: "description" }, class: "#{input_class} resize-none py-2" %>
+  </div>
+  <div class="flex justify-end">
+    <button type="button" data-action="cfdi-form#add" class="flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-100 px-5 font-medium text-sky-900 transition-all duration-200 ease-out hover:bg-sky-200 active:scale-95">
+      <%= material_icon "add" %> <%= t("cfdi_invoices.ui.add_line") %>
+    </button>
+  </div>
+</fieldset>

@@ -5,7 +5,7 @@ class CfdiInvoicePolicy < ApplicationPolicy
   def update? = user&.admin? && record.status_queued? && !record.events.exists?(kind: "issue_requested")
   def request_issue? = user&.admin? && record.status_queued?
   def retry_issue? = user&.admin? && record.status_rejected?
-  def destroy? = user&.admin? && record.status_queued?
+  def destroy? = user&.admin? && record.status_queued? && record.uuid.blank? && record.provider_id.blank? && !record.events.exists?(kind: "issue_requested")
   def retry_email? = user&.admin? && record.status_issued?
   def resend_email? = user&.admin? && record.status_issued? && record.uuid.present?
 

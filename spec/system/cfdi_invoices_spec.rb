@@ -26,29 +26,31 @@ RSpec.describe "Captura de proformas", type: :system do
     end
     page.driver.browser.manage.window.resize_to(390, 844)
     select client.name, from: "cfdi_client"
-    select "Camión-piso", from: "service_0"
-    fill_in "quantity_0", with: "3"
-    fill_in "description_0", with: "Maniobra camión"
+    select "Camión-piso", from: "service_editor"
+    fill_in "quantity_editor", with: "3"
+    fill_in "description_editor", with: "Maniobra camión"
     click_button I18n.t("cfdi_invoices.ui.add_line")
-    select untaxed.name, from: "service_1"
-    fill_in "price_1", with: "20.00"
+    select untaxed.name, from: "service_editor"
+    fill_in "price_editor", with: "20.00"
+    click_button I18n.t("cfdi_invoices.ui.add_line")
     expect(page).to have_css("[data-cfdi-form-target='total']", text: "$368.00 MXN")
     click_button I18n.t("cfdi_invoices.ui.save")
     expect(page).to have_content("Maniobra camion")
     expect(page).to have_content("$368.00")
-    expect(page).to have_content(I18n.t("cfdi_invoices.ui.not_cfdi"))
   end
 
   it "redondea el IVA por concepto y recalcula al quitar una línea" do
     visit new_cfdi_invoice_path
-    select "Camión-piso", from: "service_0"
-    fill_in "price_0", with: "0.04"
+    select "Camión-piso", from: "service_editor"
+    fill_in "price_editor", with: "0.04"
     click_button I18n.t("cfdi_invoices.ui.add_line")
-    select "Camión-piso", from: "service_1"
-    fill_in "price_1", with: "0.04"
+    select "Camión-piso", from: "service_editor"
+    fill_in "price_editor", with: "0.04"
+    click_button I18n.t("cfdi_invoices.ui.add_line")
     expect(page).to have_css("[data-cfdi-form-target='tax']", text: "$0.02 MXN")
     expect(page).to have_css("[data-cfdi-form-target='total']", text: "$0.10 MXN")
-    all("button", text: I18n.t("cfdi_invoices.ui.remove_line")).last.click
+    all("[data-action='cfdi-form#toggleMenu']").last.click
+    click_button I18n.t("cfdi_invoices.ui.delete_line")
     expect(page).to have_css("[data-cfdi-form-target='total']", text: "$0.05 MXN")
   end
 
@@ -62,8 +64,11 @@ RSpec.describe "Captura de proformas", type: :system do
     )
     visit cfdi_invoice_path(invoice)
     click_link I18n.t("cfdi_invoices.ui.edit")
-    expect(page).to have_field("price_0", with: "42.5")
-    fill_in "quantity_0", with: "2"
+    all("[data-action='cfdi-form#toggleMenu']").first.click
+    click_button I18n.t("cfdi_invoices.ui.edit_line")
+    expect(page).to have_field("price_editor", with: "42.5")
+    fill_in "quantity_editor", with: "2"
+    click_button I18n.t("cfdi_invoices.ui.add_line")
     expect(page).to have_css("[data-cfdi-form-target='total']", text: "$98.60 MXN")
     click_button I18n.t("cfdi_invoices.ui.save")
     expect(page).to have_content(I18n.t("flash.cfdi_invoices.updated"))

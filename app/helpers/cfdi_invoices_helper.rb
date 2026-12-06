@@ -3,6 +3,10 @@ module CfdiInvoicesHelper
     number_to_currency(amount, unit: "$", separator: ".", delimiter: ",", format: "%u%n")
   end
 
+  def cfdi_tax_label(tax_object)
+    t("cfdi_invoices.ui.tax_objects.#{tax_object}", default: tax_object.to_s)
+  end
+
   def cfdi_mail_state(invoice)
     invoice.operations.select(&:kind_email?).max_by(&:attempt)&.status || "pending"
   end

@@ -21,15 +21,7 @@ class CfdiInvoicePreparation
     validate_actor_and_lines!(actor, lines)
     CfdiInvoice.transaction do
       invoice = CfdiInvoice.lock.find(invoice_id)
-      operations = invoice.operations.where(kind: :issue).order(:id).lock.to_a
-      active = operations.select(&:status_pending?)
-      operation = active.sole if active.one?
-      unless invoice.status_queued? && invoice.uuid.blank? && invoice.provider_id.blank? &&
-             operation&.status_pending? && operation.started_at.nil? && operation.finished_at.nil? &&
-             operation.request_snapshot.nil? && operation.response_snapshot.nil? &&
-             !operation.events.exists?(kind: "issue_requested")
-        raise NotEditable, I18n.t("cfdi_invoices.preparation.not_editable")
-      end
+      ensure_editable!(invoice)
       unless lock_version.to_s.match?(/\A[0-9]+\z/) && invoice.lock_version.to_s == lock_version.to_s
         raise Error, I18n.t("cfdi_invoices.preparation.stale")
       end
@@ -52,6 +44,31 @@ class CfdiInvoicePreparation
       invoice
     end
   end
+
+  def self.destroy(actor:, invoice_id:)
+    raise Error, I18n.t("cfdi_invoices.preparation.unauthorized") unless actor&.admin?
+    CfdiInvoice.transaction do
+      invoice = CfdiInvoice.lock.find(invoice_id)
+      ensure_editable!(invoice)
+      CfdiInvoiceEvent.where(cfdi_invoice_id: invoice.id).delete_all
+      CfdiInvoiceOperation.where(cfdi_invoice_id: invoice.id).delete_all
+      CfdiInvoiceLine.where(cfdi_invoice_id: invoice.id).delete_all
+      invoice.reload.destroy!
+    end
+  end
+
+  def self.ensure_editable!(invoice)
+    operations = invoice.operations.where(kind: :issue).order(:id).lock.to_a
+    active = operations.select(&:status_pending?)
+    operation = active.sole if active.one?
+    return if invoice.status_queued? && invoice.uuid.blank? && invoice.provider_id.blank? &&
+              operation&.status_pending? && operation.started_at.nil? && operation.finished_at.nil? &&
+              operation.request_snapshot.nil? && operation.response_snapshot.nil? &&
+              !operation.events.exists?(kind: "issue_requested")
+
+    raise NotEditable, I18n.t("cfdi_invoices.preparation.not_editable")
+  end
+  private_class_method :ensure_editable!
 
   def self.validate_actor_and_lines!(actor, lines)
     raise Error, I18n.t("cfdi_invoices.preparation.unauthorized") unless actor&.admin?

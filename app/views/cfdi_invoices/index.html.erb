@@ -22,6 +22,7 @@
           <th class="p-4"><%= t("cfdi_invoices.ui.status") %></th>
           <th class="p-4"><%= t("cfdi_invoices.ui.total") %></th>
           <th class="p-4"><%= t("cfdi_invoices.ui.mail") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.row_actions.column") %></th>
         </tr>
       </thead>
       <tbody>
@@ -39,6 +40,14 @@
                     class="<%= mail_state == "succeeded" ? "text-emerald-700" : "text-red-700" %>">
                 <%= material_icon(mail_state == "succeeded" ? "mark_email_read" : "mark_email_unread") %>
               </span>
+            </td>
+            <td class="p-4">
+              <%= render "shared/row_actions", label: t("shared.actions.title_named", name: cfdi_serie(invoice) || invoice.id), items: [
+                { label: t("shared.actions.show"), icon: "visibility", href: cfdi_invoice_path(invoice) },
+                (policy(invoice).update? ? { label: t("shared.actions.edit"), icon: "edit", href: edit_cfdi_invoice_path(invoice) } : nil),
+                (policy(invoice).destroy? ? { label: t("shared.actions.destroy"), icon: "delete", href: cfdi_invoice_path(invoice), method: :delete,
+                                              confirm: t("cfdi_invoices.ui.row_actions.delete_confirm"), tone: :danger } : nil)
+              ] %>
             </td>
           </tr>
         <% end %>

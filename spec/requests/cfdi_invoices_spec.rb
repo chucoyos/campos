@@ -90,7 +90,6 @@ RSpec.describe "Facturas", type: :request do
     sign_in admin
     get new_cfdi_invoice_path
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include(I18n.t("cfdi_invoices.ui.pending_warning"), I18n.t("cfdi_invoices.ui.duplicate_warning"))
     expect {
       post cfdi_invoices_path, params: { cfdi_invoice: { client_id: client.id, lines: lines } }
     }.to change(CfdiInvoice, :count).by(1)
@@ -100,7 +99,7 @@ RSpec.describe "Facturas", type: :request do
     expect(invoice.lines.sole.description).to eq("Maniobra camion")
     expect(invoice.operations.sole).to be_status_pending
     follow_redirect!
-    expect(response.body).to include(I18n.t("cfdi_invoices.ui.not_cfdi"), "Maniobra camion")
+    expect(response.body).to include("Maniobra camion")
   end
 
   it "conserva los datos capturados y no guarda si el concepto no es válido" do
@@ -217,6 +216,32 @@ RSpec.describe "Facturas", type: :request do
     expect(response.body).to include(I18n.t("cfdi_invoices.ui.events_labels.proforma_updated"))
   end
 
+  it "elimina solo proformas pendientes sin emisión y muestra las opciones en el listado" do
+    invoice = create_proforma
+    sign_in admin
+    get cfdi_invoices_path
+    expect(response.body).to include(edit_cfdi_invoice_path(invoice), I18n.t("shared.actions.destroy"))
+    expect { delete cfdi_invoice_path(invoice) }.to change(CfdiInvoice, :count).by(-1)
+    expect(response).to redirect_to(cfdi_invoices_path)
+    expect(CfdiInvoiceLine.count).to eq(0)
+    expect(CfdiInvoiceOperation.count).to eq(0)
+  end
+
+  it "no elimina una factura ya solicitada o emitida ni permite eliminar a otros roles" do
+    invoice = create_proforma
+    sign_in admin
+    CfdiIssueLifecycle.claim(invoice.operations.sole.id)
+    expect { delete cfdi_invoice_path(invoice) }.not_to change(CfdiInvoice, :count)
+    expect(response).to have_http_status(:redirect)
+
+    issued = confirmed_invoice_with_invalid_email
+    expect { delete cfdi_invoice_path(issued) }.not_to change(CfdiInvoice, :count)
+
+    other = create_proforma
+    sign_in create(:user, :cliente, client: client)
+    expect { delete cfdi_invoice_path(other) }.not_to change(CfdiInvoice, :count)
+  end
+
   it "rechaza una edición obsoleta sin perder los datos capturados" do
     invoice = create_proforma
     sign_in admin
@@ -266,7 +291,6 @@ RSpec.describe "Facturas", type: :request do
     CfdiIssueLifecycle.mark_uncertain(invoice.operations.sole.id)
     get cfdi_invoice_path(invoice)
     expect(response.body).to include(I18n.t("cfdi_invoices.ui.uncertain_warning"))
-    expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.not_cfdi"))
   end
 
   it "permite solicitar un reintento seguro desde el detalle y oculta el error anterior" do

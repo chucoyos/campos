@@ -1,0 +1,36 @@
+<% prefix = "cfdi_invoice[lines][#{index}]" %>
+<% service = @line_services&.[](line[:service_catalog_item_id].to_i) %>
+<% quantity = line[:quantity].to_d %>
+<% unit_price = line[:unit_price].to_d %>
+<div data-cfdi-form-target="item" data-tax="<%= service&.tax_object %>" class="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-4 lg:grid lg:col-span-full lg:grid-cols-subgrid lg:items-center lg:rounded-none lg:border-0 lg:border-t lg:px-4 lg:py-3">
+  <%= hidden_field_tag "#{prefix}[service_catalog_item_id]", line[:service_catalog_item_id], id: nil, data: { field: "service_catalog_item_id" } %>
+  <%= hidden_field_tag "#{prefix}[quantity]", line[:quantity], id: nil, data: { field: "quantity" } %>
+  <%= hidden_field_tag "#{prefix}[unit_price]", line[:unit_price], id: nil, data: { field: "unit_price" } %>
+  <%= hidden_field_tag "#{prefix}[description]", line[:description], id: nil, data: { field: "description" } %>
+  <span class="hidden text-sm text-slate-700 lg:block" data-field="row_number"></span>
+  <span class="hidden text-right text-sm text-slate-700 lg:block" data-field="row_quantity"><%= line[:quantity] %></span>
+  <span class="hidden text-sm text-slate-700 lg:block" data-field="row_unit"><%= ServiceCatalogItem::SAT_UNITS[service&.sat_unit_code] %></span>
+  <div class="min-w-0 flex-1 space-y-1 lg:flex-none">
+    <p class="truncate font-medium text-slate-900" data-field="name"><%= service&.name || line[:description] %></p>
+    <p class="line-clamp-2 text-sm text-slate-600" data-field="description_text"><%= line[:description] %></p>
+    <p class="text-sm text-slate-700 lg:hidden" data-field="amount"><%= line[:quantity] %> × <%= number_to_currency(line[:unit_price].presence, unit: "$") %></p>
+  </div>
+  <span class="hidden text-sm text-slate-700 lg:block" data-field="row_tax"><%= service && cfdi_tax_label(service.tax_object) %></span>
+  <span class="hidden text-right text-sm font-medium text-slate-900 lg:block" data-field="row_amount"><%= number_to_currency(quantity * unit_price, unit: "$") %></span>
+  <div class="relative shrink-0">
+    <button type="button" aria-haspopup="menu" aria-label="<%= t("cfdi_invoices.ui.line_menu") %>" data-action="cfdi-form#toggleMenu"
+            class="flex size-12 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-all duration-200 ease-out hover:bg-slate-100 active:scale-95">
+      <%= material_icon "more_vert" %>
+    </button>
+    <div role="menu" class="absolute right-0 z-10 mt-1 hidden min-w-40 rounded-2xl bg-white py-2 shadow-md ring-1 ring-slate-200">
+      <button type="button" role="menuitem" data-action="cfdi-form#editLine"
+              class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 text-left text-slate-800 hover:bg-sky-50">
+        <%= material_icon "edit" %> <%= t("cfdi_invoices.ui.edit_line") %>
+      </button>
+      <button type="button" role="menuitem" data-action="cfdi-form#removeLine"
+              class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 text-left text-red-700 hover:bg-red-50">
+        <%= material_icon "delete" %> <%= t("cfdi_invoices.ui.delete_line") %>
+      </button>
+    </div>
+  </div>
+</div>

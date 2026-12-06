@@ -28,20 +28,11 @@
       <%= link_to t("cfdi_invoices.ui.title"), cfdi_invoices_path, class: "flex min-h-12 items-center rounded-full px-5 font-medium text-sky-800 hover:bg-sky-50" %>
     </div>
   </div>
-  <% if @invoice.status_queued? || @invoice.status_rejected? %>
-    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900"><%= t("cfdi_invoices.ui.not_cfdi") %></p>
-  <% end %>
-  <% if @invoice.status_queued? && !@issue_requested %>
-    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900"><%= t("cfdi_invoices.ui.show_pending_hint") %></p>
-  <% end %>
   <% if @invoice.status_queued? && @issue_requested %>
     <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t("cfdi_invoices.ui.issue_requested_hint") %></p>
   <% end %>
   <% if @invoice.status_processing? || @invoice.status_uncertain? %>
     <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t(@invoice.status_processing? ? "cfdi_invoices.ui.processing_warning" : "cfdi_invoices.ui.uncertain_warning") %></p>
-  <% end %>
-  <% unless @invoice.status_issued? %>
-    <p class="rounded-2xl bg-slate-100 p-4 text-slate-700"><%= t("cfdi_invoices.ui.estimate_warning") %></p>
   <% end %>
   <section class="space-y-3 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
     <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
