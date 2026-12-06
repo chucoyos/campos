@@ -27,6 +27,10 @@
 
   <body class="min-h-screen bg-slate-50 text-slate-800">
     <%= render "shared/navbar" if user_signed_in? %>
+    <% if user_signed_in? %>
+      <%= turbo_stream_from "cfdi_issue", current_user.id %>
+      <%= render "cfdi_invoices/issue_progress", invoices: CfdiInvoice.issuing_for(current_user.id).order(:id) %>
+    <% end %>
     <%= render "shared/flash" %>
     <main class="container mx-auto px-5 py-8 flex">
       <%= yield %>

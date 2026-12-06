@@ -16,6 +16,14 @@ module Facturador
       new(invoice: invoice, client: client).link!(uuid: uuid)
     end
 
+    def self.auto_link!(invoice:, client:)
+      new(invoice: invoice, client: client).auto_link!
+    end
+
+    # El proveedor entrega la fecha sin zona horaria y con ~1 hora de diferencia frente al inicio local.
+    WINDOW_BEFORE_START = 30.minutes
+    WINDOW_AFTER_START = 2.hours
+
     def initialize(invoice:, client:)
       @invoice = invoice
       @client = client
@@ -29,15 +37,38 @@ module Facturador
       raise Error, I18n.t("cfdi_invoices.reconciliation.invalid_uuid") unless uuid.is_a?(String) && CfdiInvoice::UUID_FORMAT.match?(uuid)
 
       operation = uncertain_operation!
-      matches = find_matches(operation)
-      match = matches.find { |item| item[:uuid] == uuid.downcase }
+      match = find_matches(operation).find { |item| item[:uuid] == uuid.downcase }
       raise Error, I18n.t("cfdi_invoices.reconciliation.no_match") unless match
 
+      confirm!(operation, match)
+    end
+
+    # Solo confirma cuando hay exactamente un comprobante en la ventana; con cero o varios no toca nada.
+    def auto_link!
+      operation = uncertain_operation!
+      matches = find_matches(operation).select { |item| within_window?(item, operation) }
+      return :no_match if matches.empty?
+      return :ambiguous if matches.many?
+
+      confirm!(operation, matches.first)
+      :confirmed
+    end
+
+    private
+
+    def confirm!(operation, match)
       response = { "esValido" => true, "uuid" => match[:uuid], "idComprobante" => match[:provider_id], "folio" => match[:folio] }
       CfdiIssueLifecycle.confirm(operation.id, response: response)
     end
 
-    private
+    def within_window?(item, operation)
+      issued_at = Time.zone.parse(item[:issued_at].to_s)
+      return false unless issued_at
+
+      issued_at.between?(operation.started_at - WINDOW_BEFORE_START, operation.started_at + WINDOW_AFTER_START)
+    rescue ArgumentError
+      false
+    end
 
     def uncertain_operation!
       raise Error, I18n.t("cfdi_invoices.reconciliation.not_uncertain") unless @invoice.status_uncertain?

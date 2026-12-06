@@ -98,4 +98,32 @@ RSpec.describe CfdiInvoice, type: :model do
     expect(event.destroy).to be(false)
     expect(event.reload.kind).to eq("issue")
   end
+
+  describe "progreso de emisión" do
+    let(:requester) { create(:user, :admin) }
+
+    before { invoice.events.create!(kind: "issue_requested", actor: requester) }
+
+    it "filtra las emisiones en curso solicitadas por el usuario" do
+      expect(described_class.issuing_for(requester.id)).to contain_exactly(invoice)
+      invoice.claim!
+      expect(described_class.issuing_for(requester.id)).to contain_exactly(invoice)
+      invoice.mark_uncertain!
+      expect(described_class.issuing_for(requester.id)).to be_empty
+    end
+
+    it "notifica al solicitante en cada cambio de estado" do
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+      invoice.claim!
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to)
+        .with([ "cfdi_issue", requester.id ], hash_including(target: "cfdi_issue_progress", partial: "cfdi_invoices/issue_progress"))
+    end
+
+    it "reemplaza el bloque de estado de la factura al cambiar de estado" do
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+      invoice.claim!
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to)
+        .with("cfdi_invoice", invoice.id, hash_including(target: "cfdi_invoice_status", partial: "cfdi_invoices/live_status"))
+    end
+  end
 end

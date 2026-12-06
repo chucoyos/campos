@@ -18,6 +18,17 @@ class CfdiInvoice < ApplicationRecord
   enum :status, { queued: "queued", processing: "processing", uncertain: "uncertain",
                   rejected: "rejected", issued: "issued" }, prefix: true
 
+  scope :issuing_for, lambda { |user_id|
+    requested = CfdiInvoiceEvent.where(kind: "issue_requested", actor_id: user_id).select(:cfdi_invoice_id)
+    verifying = CfdiInvoiceEvent.where(kind: "issue_verify_started").select(:cfdi_invoice_id)
+    timed_out = CfdiInvoiceEvent.where(kind: "issue_verify_timeout").select(:cfdi_invoice_id)
+    where(id: requested, status: %w[queued processing]).or(
+      where(id: requested, status: "uncertain").where(id: verifying).where.not(id: timed_out)
+    )
+  }
+
+  after_commit :broadcast_issue_progress
+
   validates :currency, inclusion: { in: %w[MXN] }
   validates :subtotal, :tax_amount, :total, numericality: { greater_than_or_equal_to: 0 }
   validates :uuid, uniqueness: true, allow_nil: true
@@ -62,6 +73,28 @@ class CfdiInvoice < ApplicationRecord
   end
 
   private
+
+  def broadcast_issue_progress
+    requester_id = events.where(kind: "issue_requested").order(:id).last&.actor_id
+    if requester_id
+      Turbo::StreamsChannel.broadcast_replace_to(
+        [ "cfdi_issue", requester_id ],
+        target: "cfdi_issue_progress",
+        partial: "cfdi_invoices/issue_progress",
+        locals: { invoices: CfdiInvoice.issuing_for(requester_id).order(:id) }
+      )
+    end
+    broadcast_status if saved_change_to_status?
+  end
+
+  def broadcast_status
+    Turbo::StreamsChannel.broadcast_replace_to(
+      "cfdi_invoice", id,
+      target: "cfdi_invoice_status",
+      partial: "cfdi_invoices/live_status",
+      locals: { invoice: self, issue_requested: events.exists?(kind: "issue_requested") }
+    )
+  end
 
   def verified_confirmation? = provider_confirmation_verified == true && uuid.present? && UUID_FORMAT.match?(uuid)
 

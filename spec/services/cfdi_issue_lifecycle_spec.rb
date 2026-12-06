@@ -23,7 +23,7 @@ RSpec.describe CfdiIssueLifecycle do
     expect(described_class.claim(operation.id)).to eq(:not_pending)
     expect(invoice.reload).to be_status_uncertain
     expect(operation.reload).to be_status_uncertain
-    expect(invoice.events.pluck(:kind)).to eq(%w[issue_started issue_uncertain])
+    expect(invoice.events.pluck(:kind)).to eq(%w[issue_started issue_uncertain issue_verify_started])
   end
 
   it "rechaza intentos de marcar incierta una operación no reclamada" do

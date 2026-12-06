@@ -85,6 +85,15 @@ class CfdiIssueOutbox
     end
   end
 
+  def self.enqueue_now(operation_id)
+    return false unless enabled?
+    return false unless reserve_dispatch(operation_id) == :reserved
+
+    CfdiIssueInvoiceJob.perform_later(operation_id)
+  rescue Error
+    false
+  end
+
   def self.begin_preflight(operation_id)
     CfdiIssueLifecycle.with_locked_records(operation_id) do |invoice, operation|
       validate_issue!(operation)

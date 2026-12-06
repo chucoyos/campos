@@ -65,4 +65,28 @@ RSpec.describe Facturador::ReconcileUncertainIssueService do
   it "no concilia una factura que no está en emisión incierta" do
     expect { described_class.candidates(invoice: invoice, client: client) }.to raise_error(described_class::Error)
   end
+
+  describe ".auto_link!" do
+    it "confirma cuando hay exactamente un comprobante dentro de la ventana" do
+      uncertain_invoice!
+      expect(described_class.auto_link!(invoice: invoice, client: client)).to eq(:confirmed)
+      expect(invoice.reload).to be_status_issued
+    end
+
+    it "no confirma si hay varios candidatos" do
+      uncertain_invoice!
+      other = row.merge("uuid" => SecureRandom.uuid)
+      allow(client).to receive(:search_invoices).and_return({ "resumenComprobante" => [ row, other ] })
+      expect(described_class.auto_link!(invoice: invoice, client: client)).to eq(:ambiguous)
+      expect(invoice.reload).to be_status_uncertain
+    end
+
+    it "no confirma un comprobante fuera de la ventana de fecha" do
+      uncertain_invoice!
+      old = row.merge("fecha" => 2.days.ago.iso8601)
+      allow(client).to receive(:search_invoices).and_return({ "resumenComprobante" => [ old ] })
+      expect(described_class.auto_link!(invoice: invoice, client: client)).to eq(:no_match)
+      expect(invoice.reload).to be_status_uncertain
+    end
+  end
 end

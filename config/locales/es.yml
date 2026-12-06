@@ -112,6 +112,13 @@ es:
         uncertain: "Resultado incierto: verificar con el proveedor"
         rejected: "Emisión rechazada: revisa la respuesta del proveedor"
         issued: "Emitido confirmado"
+      issue_progress:
+        title: "Emitiendo CFDI en segundo plano"
+        queued: "En cola"
+        processing: "Timbrando"
+        uncertain: "Verificando con el proveedor"
+      issue_submitting: "Solicitando emisión…"
+      issue_retry_submitting: "Reintentando emisión…"
       mail_states:
         pending: "Correo pendiente o no enviado"
         processing: "Envío de correo en proceso"

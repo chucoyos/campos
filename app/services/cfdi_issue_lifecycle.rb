@@ -20,7 +20,7 @@ class CfdiIssueLifecycle
   end
 
   def self.mark_uncertain(operation_id, response: nil)
-    with_locked_records(operation_id) do |invoice, operation|
+    result = with_locked_records(operation_id) do |invoice, operation|
       raise Error, I18n.t("cfdi_invoices.issue.invalid_operation") unless operation.kind_issue?
       next :already_uncertain if invoice.status_uncertain? && operation.status_uncertain?
       unless invoice.status_processing? && operation.status_processing?
@@ -33,8 +33,11 @@ class CfdiIssueLifecycle
       attributes[:response_snapshot] = provider_diagnostics(response) if response
       operation.update!(attributes)
       invoice.events.create!(cfdi_invoice_operation: operation, kind: "issue_uncertain")
+      invoice.events.create!(cfdi_invoice_operation: operation, kind: "issue_verify_started")
       :uncertain
     end
+    CfdiIssueVerifyJob.perform_later(operation_id, CfdiIssueVerifyJob::TIMEOUT.from_now.iso8601) if result == :uncertain
+    result
   end
 
   def self.record_request(operation_id, issuer:, payload:)

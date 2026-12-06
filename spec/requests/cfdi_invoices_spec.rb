@@ -57,6 +57,15 @@ RSpec.describe "Facturas", type: :request do
       expect(invoice.events.where(kind: "issue_requested").count).to eq(1)
     end
 
+    it "encola la emisión al solicitarla sin duplicarla en el despachador" do
+      sign_in admin
+      operation = invoice.operations.sole
+      expect {
+        post request_issue_cfdi_invoice_path(invoice), params: { lock_version: invoice.lock_version, issuer: issuer }
+      }.to have_enqueued_job(CfdiIssueInvoiceJob).with(operation.id)
+      expect(CfdiIssueOutbox.enqueue_now(operation.id)).to be_falsey
+    end
+
     it "mantiene el botón desactivado y rechaza solicitudes directas cuando las banderas están apagadas" do
       allow(CfdiIssueOutbox).to receive(:enabled?).and_return(false)
       sign_in admin
@@ -375,6 +384,33 @@ RSpec.describe "Facturas", type: :request do
     get cfdi_invoice_path(invoice)
     expect(response.body).to include(I18n.t("cfdi_invoices.ui.documents_pending"), sync_documents_cfdi_invoice_path(invoice))
     expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.issue_requested_hint"))
+  end
+
+  context "actualización en vivo" do
+    before do
+      allow(CfdiIssueOutbox).to receive(:configured_issuer).and_return({ "rfc" => "GOYA780416GM0" })
+    end
+
+    it "muestra el progreso de emisión solo mientras la factura está en curso" do
+      sign_in admin
+      invoice = create_proforma
+      invoice.events.create!(kind: "issue_requested", actor: admin)
+      get issuing_cfdi_invoices_path
+      expect(response.body).to include("cfdi_issue_progress", "fixed bottom-4")
+      invoice.update_columns(status: CfdiInvoice.statuses[:issued], uuid: SecureRandom.uuid)
+      get issuing_cfdi_invoices_path
+      expect(response.body).to include("class=\"hidden\"")
+      expect(response.body).not_to include(invoice.client.name)
+    end
+
+    it "muestra serie y folio como encabezado dentro del estado en vivo" do
+      sign_in admin
+      invoice = create_proforma
+      invoice.operations.find_by!(kind: :issue).update_columns(status: "succeeded", request_snapshot: { "serie" => "MZ" }, response_snapshot: { "folio" => "62" })
+      get cfdi_invoice_path(invoice)
+      heading = Nokogiri::HTML(response.body).at_css("#cfdi_invoice_status h1")
+      expect(heading&.text&.strip).to eq("MZ 62")
+    end
   end
 
   context "listado y filtros" do

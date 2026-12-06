@@ -1,0 +1,39 @@
+<div id="cfdi_invoice_status" class="space-y-3" data-controller="poll-replace" data-poll-replace-active-value="<%= invoice.status_queued? || invoice.status_processing? || invoice.status_uncertain? %>">
+  <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl"><%= cfdi_heading(invoice) %></h1>
+  <div class="flex flex-wrap items-center gap-3">
+    <% appearance = cfdi_status_appearance(invoice) %>
+    <span class="inline-flex items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium <%= appearance[:classes] %>" role="status">
+      <%= material_icon appearance[:icon] %>
+      <%= t(invoice.status_queued? && issue_requested ? "cfdi_invoices.ui.issue_requested_status" : "cfdi_invoices.ui.status_labels.#{invoice.status}") %>
+    </span>
+    <% if invoice.operations.any?(&:kind_email?) %>
+      <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700" title="<%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(invoice)}") %>">
+        <%= material_icon cfdi_mail_icon(invoice) %>
+        <span class="sr-only"><%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(invoice)}") %></span>
+      </span>
+    <% end %>
+  </div>
+  <% if invoice.uuid.present? %>
+    <p class="break-all font-mono text-sm text-slate-600"><%= t("cfdi_invoices.ui.uuid_short") %>: <%= invoice.uuid %></p>
+  <% end %>
+  <% if invoice.status_queued? && issue_requested %>
+    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t("cfdi_invoices.ui.issue_requested_hint") %></p>
+  <% end %>
+  <% if invoice.status_processing? || invoice.status_uncertain? %>
+    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t(invoice.status_processing? ? "cfdi_invoices.ui.processing_warning" : "cfdi_invoices.ui.uncertain_warning") %></p>
+  <% end %>
+  <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.serie") %></dt>
+      <dd class="font-mono text-lg text-slate-900"><%= cfdi_serie(invoice) || "—" %></dd>
+    </div>
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.folio") %></dt>
+      <dd class="font-mono text-lg text-slate-900"><%= cfdi_folio(invoice) || "—" %></dd>
+    </div>
+    <div>
+      <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.client") %></dt>
+      <dd class="text-lg text-slate-900"><%= invoice.client.name %></dd>
+    </div>
+  </dl>
+</div>

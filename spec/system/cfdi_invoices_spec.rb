@@ -11,6 +11,15 @@ RSpec.describe "Captura de proformas", type: :system do
 
   after { page.driver.quit }
 
+  it "muestra el progreso de emisión solicitada desde cualquier página" do
+    client = create(:client)
+    invoice = CfdiInvoice.create!(client: client, created_by: @admin, subtotal: 0, tax_amount: 0, total: 0)
+    invoice.events.create!(kind: "issue_requested", actor: @admin)
+    visit root_path
+    expect(page).to have_text(I18n.t("cfdi_invoices.ui.issue_progress.title"))
+    expect(page).to have_link(href: cfdi_invoice_path(invoice))
+  end
+
   it "calcula conceptos gravados y no gravados y guarda la descripción normalizada" do
     client = create(:client)
     create(:client_fiscal_profile, client: client)

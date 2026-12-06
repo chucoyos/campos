@@ -1,0 +1,18 @@
+<div id="cfdi_issue_progress" class="<%= invoices.any? ? "fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))]" : "hidden" %>" role="status" aria-live="polite" data-controller="poll-replace" data-poll-replace-active-value="<%= invoices.any? %>" data-poll-replace-url-value="<%= issuing_cfdi_invoices_path %>">
+  <% if invoices.any? %>
+    <div class="flex items-start gap-3 rounded-3xl bg-white p-4 shadow-md ring-1 ring-sky-100">
+      <%= material_icon "progress_activity", classes: "animate-spin text-sky-800" %>
+      <div class="min-w-0 flex-1 space-y-2">
+        <p class="font-semibold text-slate-900"><%= t("cfdi_invoices.ui.issue_progress.title") %></p>
+        <ul class="space-y-1 text-sm">
+          <% invoices.each do |invoice| %>
+            <li>
+              <%= link_to cfdi_heading(invoice), cfdi_invoice_path(invoice), class: "font-medium text-sky-800 underline-offset-2 hover:underline" %>
+              <span class="text-slate-600"><%= t("cfdi_invoices.ui.issue_progress.#{invoice.status}") %></span>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    </div>
+  <% end %>
+</div>

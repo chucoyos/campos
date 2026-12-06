@@ -4,6 +4,13 @@ class CfdiInvoicesController < ApplicationController
     @pagy, @invoices = paginate(apply_filters(policy_scope(CfdiInvoice).includes(:client, :operations).order(created_at: :desc, id: :desc)))
   end
 
+  def issuing
+    authorize CfdiInvoice, :index?
+    render partial: "cfdi_invoices/issue_progress",
+           locals: { invoices: CfdiInvoice.issuing_for(current_user.id).order(:id) },
+           layout: false
+  end
+
   def show
     @invoice = policy_scope(CfdiInvoice).includes(:client, :lines, :operations).find(params[:id])
     authorize @invoice
@@ -108,6 +115,7 @@ class CfdiInvoicesController < ApplicationController
     issuer = issuer.permit(*CfdiIssueOutbox::ISSUER_ENV.keys).to_h if issuer.is_a?(ActionController::Parameters)
     result = CfdiIssueOutbox.request(operation_id: operations.sole.id, actor: current_user,
                                     lock_version: params[:lock_version], issuer: issuer)
+    enqueue_pending_issue(@invoice)
     redirect_to @invoice, notice: t("flash.cfdi_invoices.#{result == :requested ? 'issue_requested' : 'issue_already_requested'}")
   rescue CfdiIssueOutbox::Error => error
     redirect_to @invoice, alert: error.message
@@ -120,6 +128,7 @@ class CfdiInvoicesController < ApplicationController
     issuer = issuer.permit(*CfdiIssueOutbox::ISSUER_ENV.keys).to_h if issuer.is_a?(ActionController::Parameters)
     CfdiIssueOutbox.retry_rejected(invoice_id: @invoice.id, actor: current_user,
                                    lock_version: params[:lock_version], issuer: issuer)
+    enqueue_pending_issue(@invoice)
     redirect_to @invoice, notice: t("flash.cfdi_invoices.issue_retry_requested")
   rescue CfdiIssueOutbox::Error => error
     redirect_to @invoice, alert: error.message
@@ -148,6 +157,11 @@ class CfdiInvoicesController < ApplicationController
   end
 
   private
+
+  def enqueue_pending_issue(invoice)
+    operation = invoice.operations.find_by(kind: :issue, status: :pending)
+    CfdiIssueOutbox.enqueue_now(operation.id) if operation
+  end
 
   # Por omisión muestra solo las facturas del día; limpiar la fecha muestra todas.
   def filter_fields

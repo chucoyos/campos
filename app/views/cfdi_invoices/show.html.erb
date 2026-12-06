@@ -1,23 +1,8 @@
+<%= turbo_stream_from "cfdi_invoice", @invoice.id %>
 <div class="mx-auto w-full max-w-5xl space-y-5">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="space-y-2">
-      <div class="flex flex-wrap items-center gap-3">
-        <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl"><%= cfdi_heading(@invoice) %></h1>
-        <% appearance = cfdi_status_appearance(@invoice) %>
-        <span class="inline-flex items-center gap-2 rounded-lg px-3 py-1 text-sm font-medium <%= appearance[:classes] %>" role="status">
-          <%= material_icon appearance[:icon] %>
-          <%= t(@invoice.status_queued? && @issue_requested ? "cfdi_invoices.ui.issue_requested_status" : "cfdi_invoices.ui.status_labels.#{@invoice.status}") %>
-        </span>
-        <% if @invoice.operations.any?(&:kind_email?) %>
-          <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700" title="<%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(@invoice)}") %>">
-            <%= material_icon cfdi_mail_icon(@invoice) %>
-            <span class="sr-only"><%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(@invoice)}") %></span>
-          </span>
-        <% end %>
-      </div>
-      <% if @invoice.uuid.present? %>
-        <p class="break-all font-mono text-sm text-slate-600"><%= t("cfdi_invoices.ui.uuid_short") %>: <%= @invoice.uuid %></p>
-      <% end %>
+      <%= render "cfdi_invoices/live_status", invoice: @invoice, issue_requested: @issue_requested %>
     </div>
     <div class="flex flex-wrap gap-2">
       <% if policy(@invoice).update? %>
@@ -28,27 +13,7 @@
       <%= link_to t("cfdi_invoices.ui.title"), cfdi_invoices_path, class: "flex min-h-12 items-center rounded-full px-5 font-medium text-sky-800 hover:bg-sky-50" %>
     </div>
   </div>
-  <% if @invoice.status_queued? && @issue_requested %>
-    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t("cfdi_invoices.ui.issue_requested_hint") %></p>
-  <% end %>
-  <% if @invoice.status_processing? || @invoice.status_uncertain? %>
-    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t(@invoice.status_processing? ? "cfdi_invoices.ui.processing_warning" : "cfdi_invoices.ui.uncertain_warning") %></p>
-  <% end %>
   <section class="space-y-3 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
-    <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div>
-        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.serie") %></dt>
-        <dd class="font-mono text-lg text-slate-900"><%= cfdi_serie(@invoice) || "—" %></dd>
-      </div>
-      <div>
-        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.folio") %></dt>
-        <dd class="font-mono text-lg text-slate-900"><%= cfdi_folio(@invoice) || "—" %></dd>
-      </div>
-      <div class="sm:col-span-2">
-        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500"><%= t("cfdi_invoices.ui.client") %></dt>
-        <dd class="text-lg text-slate-900"><%= @invoice.client.name %></dd>
-      </div>
-    </dl>
     <div class="overflow-x-auto">
       <table class="w-full min-w-[700px] text-left text-sm">
         <thead class="bg-slate-100"><tr>
@@ -107,6 +72,7 @@
       <%= button_to request_issue_cfdi_invoice_path(@invoice),
           params: { lock_version: @invoice.lock_version, issuer: @issuer },
           disabled: !issue_available,
+          data: { turbo_submits_with: t("cfdi_invoices.ui.issue_submitting") },
           form: { data: { turbo_confirm: t("cfdi_invoices.ui.issue_confirm"), turbo_confirm_tone: "danger" } },
           class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" do %>
         <%= material_icon "receipt_long" %> <%= t("cfdi_invoices.ui.issue_button") %>
@@ -122,6 +88,7 @@
       <%= button_to retry_issue_cfdi_invoice_path(@invoice),
           params: { lock_version: @invoice.lock_version, issuer: @issuer },
           disabled: !issue_available,
+          data: { turbo_submits_with: t("cfdi_invoices.ui.issue_retry_submitting") },
           form: { data: { turbo_confirm: t("cfdi_invoices.ui.issue_retry_confirm"), turbo_confirm_tone: "danger" } },
           class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-amber-500 px-5 font-medium text-slate-900 transition-all duration-200 ease-out hover:bg-amber-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" do %>
         <%= material_icon "refresh" %> <%= t("cfdi_invoices.ui.issue_retry_button") %>
