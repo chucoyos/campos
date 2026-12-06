@@ -8,7 +8,8 @@
 <% record = local_assigns[:record] || container %>
 <% zip_path = local_assigns[:zip_path] || zip_photos_container_path(container, section: section) %>
 <% target = local_assigns[:target] || dom_id(record, "zip_#{section}") %>
-<div id="<%= target %>" class="rounded-2xl">
+<div id="<%= target %>" class="rounded-2xl" data-zip-state="<%= state %>"
+     <%= tag.attributes(data: { controller: ("zip-poll" if state == :working) }) %>>
   <% case state %>
   <% when :working %>
     <div class="space-y-3 rounded-2xl border border-indigo-100 bg-indigo-50 p-4" role="status" aria-live="polite"
