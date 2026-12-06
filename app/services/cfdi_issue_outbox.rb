@@ -53,7 +53,9 @@ class CfdiIssueOutbox
       raise Error, I18n.t("cfdi_invoices.preparation.unauthorized") unless requester&.admin?
       validate_issue!(operation)
       raise Error, I18n.t("cfdi_invoices.issue.not_rejected") unless invoice.status_rejected? && operation.status_failed?
-      unless operation.response_snapshot.to_h["esValido"] == false && operation.response_snapshot.to_h["uuid"].blank?
+      provider_rejected = operation.response_snapshot.to_h["esValido"] == false && operation.response_snapshot.to_h["uuid"].blank?
+      preflight_failed = operation.events.exists?(kind: "issue_preflight_failed")
+      unless provider_rejected || preflight_failed
         raise Error, I18n.t("cfdi_invoices.issue.retry_not_failed")
       end
       unless lock_version.to_s.match?(/\A[0-9]+\z/) && invoice.lock_version.to_s == lock_version.to_s

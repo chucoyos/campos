@@ -34,6 +34,11 @@ RSpec.describe Facturador::InvoiceXmlValidator do
     end
   end
 
+  it "distingue una respuesta vacía del proveedor de un XML inválido" do
+    expect { described_class.call(invoice: invoice, xml: "") }
+      .to raise_error(described_class::Error, I18n.t("cfdi_invoices.documents.empty_xml"))
+  end
+
   it "rechaza XML malformado, un DTD y contenido excesivo" do
     invalid_xml = [ "<broken", "<!DOCTYPE a [<!ENTITY x SYSTEM 'file:///etc/passwd'>]><a>&x;</a>",
                     "x" * (described_class::MAX_BYTES + 1) ]

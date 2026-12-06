@@ -100,21 +100,25 @@ class CfdiIssueLifecycle
     snapshot = { "esValido" => true, "uuid" => uuid, "idComprobante" => provider_id.to_s }
     substatus = response["subEstatusId"]
     snapshot["subEstatusId"] = substatus.to_s if substatus.to_s.match?(/\A[0-9]{1,6}\z/)
+    folio = response["folio"]
+    snapshot["folio"] = folio.to_s if folio.to_s.match?(/\A[0-9]{1,18}\z/)
 
     with_locked_records(operation_id) do |invoice, operation|
       raise Error, I18n.t("cfdi_invoices.issue.invalid_operation") unless operation.kind_issue?
       if invoice.status_issued? && operation.status_succeeded? && invoice.uuid == uuid && invoice.provider_id == provider_id.to_s
         next :already_confirmed
       end
-      unless invoice.status_processing? && operation.status_processing?
+      unless (invoice.status_processing? && operation.status_processing?) ||
+             (invoice.status_uncertain? && operation.status_uncertain?)
         raise Error, I18n.t("cfdi_invoices.issue.not_processing")
       end
 
+      uncertain = invoice.status_uncertain?
       invoice.assign_attributes(uuid: uuid, provider_id: provider_id.to_s)
       invoice.provider_confirmation_verified = true
       invoice.confirm_issue!
       operation.assign_attributes(response_snapshot: snapshot, finished_at: Time.current)
-      operation.succeed!
+      uncertain ? operation.confirm_uncertain! : operation.succeed!
       %w[email sync_documents].each do |kind|
         invoice.operations.create!(kind: kind, attempt: 1, operation_key: SecureRandom.uuid)
       end

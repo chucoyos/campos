@@ -10,13 +10,15 @@
       <% end %>
     <% end %>
   </div>
+  <%= render "shared/filters" %>
   <div class="overflow-x-auto rounded-3xl bg-white shadow-sm">
-    <table class="w-full min-w-[660px] text-left text-sm">
+    <table class="w-full min-w-[760px] text-left text-sm">
       <thead class="bg-slate-100 text-slate-700">
         <tr>
-          <th class="p-4"><%= t("cfdi_invoices.ui.reference") %></th>
-          <th class="p-4"><%= t("cfdi_invoices.ui.client") %></th>
           <th class="p-4"><%= t("cfdi_invoices.ui.date") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.serie") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.folio") %></th>
+          <th class="p-4"><%= t("cfdi_invoices.ui.client") %></th>
           <th class="p-4"><%= t("cfdi_invoices.ui.status") %></th>
           <th class="p-4"><%= t("cfdi_invoices.ui.total") %></th>
           <th class="p-4"><%= t("cfdi_invoices.ui.mail") %></th>
@@ -26,9 +28,10 @@
         <% @invoices.each do |invoice| %>
           <% mail_state = cfdi_mail_state(invoice) %>
           <tr class="border-t border-slate-100">
-            <td class="p-4"><%= link_to "##{invoice.id}", invoice, class: "font-semibold text-sky-800 underline" %></td>
-            <td class="p-4"><%= invoice.client.name %></td>
             <td class="p-4"><%= l(invoice.created_at, format: :short) %></td>
+            <td class="p-4 font-mono"><%= link_to_if cfdi_serie(invoice), cfdi_serie(invoice) || "—", invoice, class: "text-sky-800" %></td>
+            <td class="p-4 font-mono"><%= link_to_if cfdi_folio(invoice), cfdi_folio(invoice) || "—", invoice, class: "text-sky-800" %></td>
+            <td class="p-4"><%= invoice.client.name %></td>
             <td class="p-4"><%= t("cfdi_invoices.ui.status_labels.#{invoice.status}") %></td>
             <td class="p-4"><%= cfdi_money(invoice.total) %> MXN</td>
             <td class="p-4">

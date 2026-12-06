@@ -1,7 +1,7 @@
 class CfdiInvoicesController < ApplicationController
   def index
     authorize CfdiInvoice
-    @pagy, @invoices = paginate(policy_scope(CfdiInvoice).includes(:client, :operations).order(created_at: :desc, id: :desc))
+    @pagy, @invoices = paginate(apply_filters(policy_scope(CfdiInvoice).includes(:client, :operations).order(created_at: :desc, id: :desc)))
   end
 
   def show
@@ -138,6 +138,46 @@ class CfdiInvoicesController < ApplicationController
   end
 
   private
+
+  # Por omisión muestra solo las facturas del día; limpiar la fecha muestra todas.
+  def filter_fields
+    today = Date.current.iso8601
+    [
+      { name: "from_date", type: :date, label: t("cfdi_invoices.ui.filter_from_date"), default: today,
+        apply: ->(scope, value) { cfdi_date_filter(scope, value, :from) } },
+      { name: "to_date", type: :date, label: t("cfdi_invoices.ui.filter_to_date"), default: today,
+        apply: ->(scope, value) { cfdi_date_filter(scope, value, :to) } },
+      { name: "serie", type: :text, label: t("cfdi_invoices.ui.filter_serie"),
+        apply: ->(scope, value) { scope.where(id: CfdiInvoiceOperation.where(kind: "issue").where("request_snapshot->>'serie' ILIKE ?", like(value)).select(:cfdi_invoice_id)) } },
+      { name: "folio", type: :text, label: t("cfdi_invoices.ui.filter_folio"),
+        apply: ->(scope, value) { scope.where(id: CfdiInvoiceOperation.where(kind: "issue", status: "succeeded").where("response_snapshot->>'folio' ILIKE ?", like(value)).select(:cfdi_invoice_id)) } },
+      { name: "uuid", type: :text, label: t("cfdi_invoices.ui.filter_uuid"),
+        apply: ->(scope, value) { scope.where("cfdi_invoices.uuid ILIKE ?", like(value)) } },
+      { name: "legal_name", type: :text, label: t("cfdi_invoices.ui.filter_legal_name"),
+        apply: ->(scope, value) { scope.where("cfdi_invoices.receiver_snapshot->>'legal_name' ILIKE ?", like(value)) } },
+      { name: "rfc", type: :text, label: t("cfdi_invoices.ui.filter_rfc"),
+        apply: ->(scope, value) { scope.where("cfdi_invoices.receiver_snapshot->>'rfc' ILIKE ?", like(value)) } }
+    ]
+  end
+
+  # Las fechas vacías cuentan como el día actual; así el listado nunca se abre sin rango.
+  def filter_value(field)
+    return super unless field[:type] == :date
+
+    params[field[:name]].to_s.strip.presence || field[:default]
+  end
+
+  def cfdi_date_filter(scope, value, direction)
+    date = Date.iso8601(value)
+    if direction == :from
+      scope.where("cfdi_invoices.created_at >= ?", date.in_time_zone.beginning_of_day)
+    else
+      scope.where("cfdi_invoices.created_at <= ?", date.in_time_zone.end_of_day)
+    end
+  rescue Date::Error
+    flash.now[:alert] = t("cfdi_invoices.ui.filter_invalid_date")
+    scope.none
+  end
 
   def authorize_edit
     if current_user.admin? && !policy(@invoice).update?

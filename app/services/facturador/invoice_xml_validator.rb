@@ -11,6 +11,7 @@ module Facturador
     }.freeze
 
     def self.call(invoice:, xml:)
+      raise Error, I18n.t("cfdi_invoices.documents.empty_xml") if xml.is_a?(String) && xml.empty?
       invalid! unless xml.is_a?(String) && xml.bytesize.positive? && xml.bytesize <= MAX_BYTES
       document = Nokogiri::XML(xml) { |options| options.strict.nonet }
       invalid! if document.internal_subset || document.external_subset

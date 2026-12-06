@@ -10,7 +10,7 @@
           <% if field[:type] == :select %>
             <%= select_tag field[:name], options_for_select(field[:options], params.fetch(field[:name], field[:default])), include_blank: t("shared.filters.all"), class: input %>
           <% elsif field[:type] == :date %>
-            <%= date_field_tag field[:name], params[field[:name]], class: input %>
+            <%= date_field_tag field[:name], params[field[:name]].presence || field[:default], class: input %>
           <% else %>
             <div class="relative">
               <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><%= material_icon "search" %></span>
@@ -21,12 +21,12 @@
       <% end %>
     </div>
     <div class="flex gap-2">
-      <%= f.button type: :submit, class: "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-indigo-700 active:scale-95 lg:flex-none" do %>
+      <%= f.button type: :submit, class: "flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-indigo-700 active:scale-95 lg:flex-none" do %>
         <%= material_icon "filter_alt" %> <%= t("shared.filters.apply") %>
       <% end %>
       <% if active.any? %>
         <%= link_to request.path + (params[:per_page].present? ? "?per_page=#{per_page}" : ""), title: t("shared.filters.clear"), aria: { label: t("shared.filters.clear") },
-              class: "flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 text-slate-600 transition-all duration-200 ease-out hover:bg-slate-100 active:scale-95" do %>
+              class: "flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 text-slate-600 transition-all duration-200 ease-out hover:bg-slate-100 active:scale-95" do %>
           <%= material_icon "filter_alt_off" %>
         <% end %>
       <% end %>

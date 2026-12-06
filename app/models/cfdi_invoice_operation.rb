@@ -43,5 +43,9 @@ class CfdiInvoiceOperation < ApplicationRecord
     event :fail_uncertain do
       transitions from: :uncertain, to: :failed
     end
+
+    event :confirm_uncertain do
+      transitions from: :uncertain, to: :succeeded
+    end
   end
 end

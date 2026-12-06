@@ -158,8 +158,8 @@ RSpec.describe "Facturas", type: :request do
     other = create_proforma(for_client: other_client)
     sign_in create(:user, :cliente, client: client)
     get cfdi_invoices_path
-    expect(response.body).to include("##{own.id}")
-    expect(response.body).not_to include("##{other.id}", I18n.t("cfdi_invoices.ui.new"))
+    expect(response.body).to include(client.name)
+    expect(response.body).not_to include(other_client.name, I18n.t("cfdi_invoices.ui.new"))
     get cfdi_invoice_path(own)
     expect(response).to have_http_status(:ok)
     get cfdi_invoice_path(other)
@@ -351,5 +351,62 @@ RSpec.describe "Facturas", type: :request do
     get cfdi_invoice_path(invoice)
     expect(response.body).to include(I18n.t("cfdi_invoices.ui.documents_pending"), sync_documents_cfdi_invoice_path(invoice))
     expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.issue_requested_hint"))
+  end
+
+  context "listado y filtros" do
+    let(:other_client) { create(:client) }
+    let!(:other_profile) { create(:client_fiscal_profile, client: other_client, rfc: "BBB800101AB1", legal_name: "OTRA EMPRESA SA DE CV") }
+    let(:blank_dates) { { from_date: 2.days.ago.to_date.iso8601, to_date: Date.current.iso8601 } }
+
+    def issued_invoice(for_client: client, created_at: Time.current, serie: "MZ", folio: "55")
+      invoice = create_proforma(for_client: for_client)
+      invoice.update_columns(created_at: created_at, uuid: SecureRandom.uuid, status: "issued")
+      invoice.operations.sole.update_columns(status: "succeeded", request_snapshot: { "serie" => serie }, response_snapshot: { "folio" => folio })
+      invoice
+    end
+
+    before { sign_in admin }
+
+    it "muestra serie y folio como enlaces y filtra por el día actual de forma predeterminada" do
+      today = issued_invoice(folio: "55")
+      old = issued_invoice(created_at: 2.days.ago, folio: "40")
+
+      get cfdi_invoices_path
+      expect(response.body).to include(cfdi_invoice_path(today), ">55<")
+      expect(response.body).not_to include(cfdi_invoice_path(old))
+
+      get cfdi_invoices_path, params: { from_date: "", to_date: "" }
+      expect(response.body).to include(cfdi_invoice_path(today))
+      expect(response.body).not_to include(cfdi_invoice_path(old))
+
+      get cfdi_invoices_path, params: blank_dates
+      expect(response.body).to include(cfdi_invoice_path(today), cfdi_invoice_path(old))
+    end
+
+    it "filtra por serie, folio, UUID, razón social y RFC" do
+      today = issued_invoice(folio: "55")
+      other = issued_invoice(for_client: other_client, serie: "AB", folio: "77")
+      uuid_fragment = today.reload.uuid[0, 8]
+
+      get cfdi_invoices_path, params: blank_dates.merge(folio: "77")
+      expect(response.body).to include(cfdi_invoice_path(other))
+      expect(response.body).not_to include(cfdi_invoice_path(today))
+
+      get cfdi_invoices_path, params: blank_dates.merge(serie: "mz")
+      expect(response.body).to include(cfdi_invoice_path(today))
+      expect(response.body).not_to include(cfdi_invoice_path(other))
+
+      get cfdi_invoices_path, params: blank_dates.merge(uuid: uuid_fragment)
+      expect(response.body).to include(cfdi_invoice_path(today))
+      expect(response.body).not_to include(cfdi_invoice_path(other))
+
+      get cfdi_invoices_path, params: blank_dates.merge(legal_name: "otra empresa")
+      expect(response.body).to include(cfdi_invoice_path(other))
+      expect(response.body).not_to include(cfdi_invoice_path(today))
+
+      get cfdi_invoices_path, params: blank_dates.merge(rfc: profile.rfc)
+      expect(response.body).to include(cfdi_invoice_path(today))
+      expect(response.body).not_to include(cfdi_invoice_path(other))
+    end
   end
 end

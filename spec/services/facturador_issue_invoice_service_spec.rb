@@ -22,10 +22,28 @@ RSpec.describe Facturador::IssueInvoiceService do
     allow(client).to receive(:token).and_return({ "access_token" => "test-token" })
     allow(client).to receive(:issuer_id).and_return("123")
     allow(client).to receive(:issue)
+    allow(client).to receive(:search_invoices).and_return({ "resumenComprobante" => [] })
   end
 
   def issue
     described_class.call(operation_id: operation.id, client: client, issuer: issuer)
+  end
+
+  it "guarda el folio encontrado en la búsqueda de la serie configurada" do
+    allow(client).to receive(:issue).and_return({ "esValido" => true, "uuid" => uuid, "idComprobante" => 987 })
+    allow(client).to receive(:search_invoices).and_return({
+      "resumenComprobante" => [ { "uuid" => uuid.upcase, "serie" => "Sin Serie", "folio" => "55" } ]
+    })
+    expect(issue).to eq(:confirmed)
+    expect(operation.reload.response_snapshot).to include("folio" => "55")
+  end
+
+  it "confirma la emisión sin folio si la búsqueda falla" do
+    allow(client).to receive(:issue).and_return({ "esValido" => true, "uuid" => uuid, "idComprobante" => 987 })
+    allow(client).to receive(:search_invoices).and_raise(Facturador::Client::NetworkError, "fallo de red")
+    expect(issue).to eq(:confirmed)
+    expect(invoice.reload).to be_status_issued
+    expect(operation.reload.response_snapshot).not_to have_key("folio")
   end
 
   it "registra el payload antes del envío y confirma la respuesta una sola vez" do

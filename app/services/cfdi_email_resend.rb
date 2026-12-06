@@ -1,7 +1,7 @@
 class CfdiEmailResend
   class Error < StandardError; end
 
-  ACTIVE_STATUSES = %i[pending processing uncertain].freeze
+  ACTIVE_STATUSES = %i[pending processing].freeze
 
   def self.call(invoice_id:, actor:)
     CfdiInvoice.transaction do

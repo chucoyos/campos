@@ -63,6 +63,13 @@ RSpec.describe CfdiEmailResend do
     expect(invoice.operations.where(kind: :email).count).to eq(1)
   end
 
+  it "permite el reenvío cuando el envío automático quedó incierto" do
+    automatic_email.update_column(:status, CfdiInvoiceOperation.statuses[:uncertain])
+
+    expect(described_class.resendable?(invoice.reload)).to be(true)
+    expect { described_class.call(invoice_id: invoice.id, actor: admin) }.to change { invoice.operations.where(kind: :email).count }.by(1)
+  end
+
   it "rechaza el reenvío cuando el correo está deshabilitado" do
     fail_automatic_email
     allow(ENV).to receive(:[]).with("FACTURADOR_EMAIL_OUTBOX_ENABLED").and_return("false")

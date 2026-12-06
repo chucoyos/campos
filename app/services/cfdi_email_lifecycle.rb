@@ -67,7 +67,7 @@ class CfdiEmailLifecycle
 
     resend = resend?(operation)
     others = invoice.operations.where(kind: :email).where.not(id: operation.id).where.not(status: :failed)
-    others = others.where.not(status: :succeeded) if resend
+    others = others.where.not(status: %i[succeeded uncertain]) if resend
     if !confirmed_issue?(invoice) || !operation.request_snapshot.nil? || !operation.response_snapshot.nil? ||
        operation.started_at.present? || operation.finished_at.present? || others.exists?
       raise Error, I18n.t("cfdi_invoices.email.inconsistent_operation")

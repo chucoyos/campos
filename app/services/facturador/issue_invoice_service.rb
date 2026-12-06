@@ -29,6 +29,7 @@ module Facturador
           return :rejected
         end
 
+        response = with_folio(response, client: client, token: token, issuer_id: issuer_id) if confirmed_response?(response)
         CfdiIssueLifecycle.confirm(operation_id, response: response)
       rescue Client::ConfigurationError
         CfdiIssueLifecycle.reject_preflight(operation_id, message: I18n.t("cfdi_invoices.provider.issue_disabled"))
@@ -40,6 +41,35 @@ module Facturador
         CfdiIssueLifecycle.mark_uncertain(operation_id, response: response)
         raise
       end
+    end
+
+    def self.confirmed_response?(response)
+      response.is_a?(Hash) && response["esValido"] == true && response["uuid"].is_a?(String)
+    end
+
+    # La respuesta de emisión no trae folio; se obtiene de la búsqueda. Un fallo aquí no debe
+    # afectar la emisión ya timbrada, por eso no se propaga.
+    def self.with_folio(response, client:, token:, issuer_id:)
+      folio = lookup_folio(client: client, token: token, issuer_id: issuer_id, uuid: response["uuid"].downcase)
+      folio ? response.merge("folio" => folio) : response
+    rescue StandardError => e
+      Rails.logger.warn("Facturador: no se pudo obtener el folio del CFDI (#{e.class})")
+      response
+    end
+
+    def self.lookup_folio(client:, token:, issuer_id:, uuid:)
+      result = client.search_invoices(
+        access_token: token,
+        issuer_id: issuer_id,
+        from: (Time.current.beginning_of_day - 1.day).to_i,
+        to: (Time.current + 1.day).to_i,
+        take: 100
+      )
+      rows = result.is_a?(Hash) ? result["resumenComprobante"] : nil
+      return unless rows.is_a?(Array)
+
+      row = rows.find { |item| item.is_a?(Hash) && item["uuid"].to_s.downcase == uuid }
+      row["folio"].to_s if row && row["serie"].to_s == ENV["FACTURADOR_SERIE"].to_s && row["folio"].present?
     end
   end
 end

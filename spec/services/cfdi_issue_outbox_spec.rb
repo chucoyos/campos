@@ -147,6 +147,13 @@ RSpec.describe CfdiIssueOutbox do
       expect { retry_issue_request }.to raise_error(described_class::Error, I18n.t("cfdi_invoices.issue.not_rejected"))
     end
 
+    it "permite reintentar cuando la falla ocurrió antes de enviar la petición al proveedor" do
+      operation.update!(response_snapshot: {}, error_message: I18n.t("cfdi_invoices.provider.invalid_payload"))
+      invoice.events.create!(cfdi_invoice_operation: operation, kind: "issue_preflight_failed")
+      expect(retry_issue_request).to eq(:requested)
+      expect(invoice.operations.where(kind: :issue).count).to eq(2)
+    end
+
     it "rechaza reintentar cuando la falla no fue un rechazo del proveedor" do
       operation.update!(response_snapshot: { "esValido" => true, "uuid" => "abc" })
       expect { retry_issue_request }.to raise_error(described_class::Error, I18n.t("cfdi_invoices.issue.retry_not_failed"))
