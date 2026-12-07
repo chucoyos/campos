@@ -396,7 +396,7 @@ RSpec.describe "Facturas", type: :request do
       invoice = create_proforma
       invoice.events.create!(kind: "issue_requested", actor: admin)
       get issuing_cfdi_invoices_path
-      expect(response.body).to include("cfdi_issue_progress", "fixed bottom-4")
+      expect(response.body).to include("cfdi_issue_progress", "fixed inset-0", "cfdi-logo-line")
       invoice.update_columns(status: CfdiInvoice.statuses[:issued], uuid: SecureRandom.uuid)
       get issuing_cfdi_invoices_path
       expect(response.body).to include("class=\"hidden\"")

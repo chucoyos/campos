@@ -1,1 +1,40 @@
 @import "tailwindcss";
+
+/* Spinner de emisión CFDI: las líneas del logo se trazan una a una y los nodos pulsan. */
+.cfdi-logo-line {
+  stroke-dasharray: 1;
+  animation: cfdi-logo-trace 3s ease-in-out infinite both;
+}
+
+.cfdi-logo-globe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cfdi-logo-globe 1.8s ease-in-out infinite;
+}
+
+.cfdi-logo-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cfdi-logo-node 1.5s ease-in-out infinite;
+}
+
+@keyframes cfdi-logo-trace {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  10% { opacity: 1; }
+  55%, 80% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes cfdi-logo-globe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.94); }
+}
+
+@keyframes cfdi-logo-node {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfdi-logo-line, .cfdi-logo-node, .cfdi-logo-globe { animation: none; stroke-dashoffset: 0; }
+}
