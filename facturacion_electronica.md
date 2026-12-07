@@ -144,6 +144,27 @@ FACTURADOR_SERIE='MZ'
 
 Las variables ya exportadas y las de `.env.development.local` tienen prioridad; reiniciar el servidor después de cambiar archivos `.env`. `FACTURADOR_SERIE` es obligatoria: el payload envía `serie` y Facturador rechaza con `FAC100` si está vacía. `G03` es el uso CFDI del receptor, no un dato del emisor; se captura en el perfil fiscal del cliente. El worker usa la instantánea confirmada al solicitar y verifica que el RFC de la cuenta autenticada coincida con el emisor antes del reclamo. Los datos de demostración no sustituyen la validación fiscal ni las pruebas del proveedor.
 
+### Configuración por ambiente
+
+Los datos del emisor se configuran solo con variables de entorno (sin pantalla de administración por ahora). Cada factura conserva en `issuer_snapshot` los datos con los que se solicitó la emisión, así que cambiar las variables afecta únicamente a las emisiones nuevas.
+
+Staging:
+
+- Credenciales de sandbox en las variables del entorno o en las credenciales cifradas de staging; no usar `.env`.
+- `FACTURADOR_ISSUER_RFC`, `FACTURADOR_ISSUER_NAME`, `FACTURADOR_ISSUER_TAX_REGIME`, `FACTURADOR_ISSUER_POSTAL_CODE` y `FACTURADOR_SERIE` con datos de prueba autorizados.
+- Las URLs pueden omitirse para usar el sandbox; deben apuntar a `stagefacturador.com`.
+- Banderas (`FACTURADOR_ISSUE_ENABLED`, `FACTURADOR_OUTBOX_ENABLED`, `FACTURADOR_DOCUMENT_SYNC_ENABLED`, `FACTURADOR_EMAIL_*`) desactivadas salvo para pruebas autorizadas.
+- Confirmar que `FACTURADOR_ISSUER_RFC` coincide con la cuenta autenticada; si no coincide, la emisión se bloquea antes de reclamar la operación.
+
+Producción:
+
+- `FACTURADOR_AUTH_URL` y `FACTURADOR_BUSINESS_URL` obligatorias; no se usan URLs sandbox ni dominios `stagefacturador.com`.
+- Credenciales de producción en las variables del entorno o en las credenciales cifradas de producción.
+- Datos reales del emisor, validados con el responsable fiscal y el PAC; no usar datos de demostración.
+- `FACTURADOR_SERIE` real del contrato.
+- Todas las banderas desactivadas hasta completar la revisión fiscal, el contrato con el PAC, respaldos, monitoreo y la activación progresiva descrita en la fase de producción.
+- Solid Queue en ejecución, porque el despacho y la conciliación dependen de sus tareas programadas.
+
 Cuando Facturador rechaza una emisión (`esValido:false` sin UUID), la operación queda `rejected` y la pantalla de la factura muestra cada error como `CODIGO: mensaje` tomado de `errores` de la respuesta del proveedor. La documentación pública solo muestra algunos códigos como ejemplo (p. ej. `FAC092`, `FAC106` y `FAC402` en cancelación; `FAC100` en emisión); no publica un catálogo completo, así que Campos no traduce códigos y muestra el mensaje del proveedor tal cual.
 
 El recuperador de emisión exige además `FACTURADOR_OUTBOX_ENABLED=true`; ambas banderas están desactivadas por defecto. Para pruebas autorizadas se pueden habilitar en sandbox con datos de prueba, preferentemente en un ambiente aislado. En producción deben permanecer desactivadas hasta validar el flujo, las reglas fiscales y el contrato con el PAC. El recuperador solo considera operaciones con una solicitud explícita registrada por administración: **las proformas existentes y las que se guardan actualmente no la generan**. En desarrollo, staging y producción, el programador de Solid Queue está configurado para revisar esas solicitudes cada minuto; requiere ejecutar el proceso de jobs. Active Job usa Solid Queue en desarrollo, producción y staging; desarrollo usa la base principal y los otros ambientes pueden tener una base separada. La intención se conserva en la base principal incluso si se pierde el encolado. El despacho puede publicarse de nuevo tras dos minutos, pero el reclamo serializado impide dos envíos fiscales. Se permiten como máximo tres intentos de autenticación y validación anteriores al reclamo; después se registra el fallo sin emitir. También se revalida el permiso del solicitante. Las operaciones pendientes con evidencia inconsistente se bloquean para revisión y no se despachan.
