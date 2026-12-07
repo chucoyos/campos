@@ -11,11 +11,13 @@ RSpec.describe "Captura de proformas", type: :system do
 
   after { page.driver.quit }
 
-  it "muestra el progreso de emisión solicitada desde cualquier página" do
+  it "muestra el progreso de emisión solicitada solo en las vistas de facturas" do
     client = create(:client)
     invoice = CfdiInvoice.create!(client: client, created_by: @admin, subtotal: 0, tax_amount: 0, total: 0)
     invoice.events.create!(kind: "issue_requested", actor: @admin)
     visit root_path
+    expect(page).to have_no_css("#cfdi_issue_progress", visible: :all)
+    visit cfdi_invoices_path
     expect(page).to have_css("#cfdi_issue_progress", text: I18n.t("cfdi_invoices.ui.issue_progress.title"), visible: :all)
     expect(page).to have_css("#cfdi_issue_progress .cfdi-logo-globe")
   end
