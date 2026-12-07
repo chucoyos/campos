@@ -125,5 +125,11 @@ RSpec.describe CfdiInvoice, type: :model do
       expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to)
         .with("cfdi_invoice", invoice.id, hash_including(target: "cfdi_invoice_status", partial: "cfdi_invoices/live_status"))
     end
+
+    it "no impide el cambio de estado si el broadcast falla" do
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to).and_raise(Gem::LoadError, "redis missing")
+      expect { invoice.claim! }.not_to raise_error
+      expect(invoice.reload).to be_status_processing
+    end
   end
 end

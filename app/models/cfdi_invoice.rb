@@ -85,6 +85,9 @@ class CfdiInvoice < ApplicationRecord
       )
     end
     broadcast_status if saved_change_to_status?
+  rescue StandardError, LoadError => error
+    # Los broadcasts son informativos: un fallo aquí no debe dejar la factura atascada en processing.
+    Rails.logger.error("[CfdiInvoice] broadcast de progreso falló: #{error.class}: #{error.message}")
   end
 
   def broadcast_status
