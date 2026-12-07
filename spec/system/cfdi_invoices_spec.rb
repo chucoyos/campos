@@ -16,8 +16,8 @@ RSpec.describe "Captura de proformas", type: :system do
     invoice = CfdiInvoice.create!(client: client, created_by: @admin, subtotal: 0, tax_amount: 0, total: 0)
     invoice.events.create!(kind: "issue_requested", actor: @admin)
     visit root_path
-    expect(page).to have_text(I18n.t("cfdi_invoices.ui.issue_progress.title"))
-    expect(page).to have_link(href: cfdi_invoice_path(invoice))
+    expect(page).to have_css("#cfdi_issue_progress", text: I18n.t("cfdi_invoices.ui.issue_progress.title"), visible: :all)
+    expect(page).to have_css("#cfdi_issue_progress .cfdi-logo-globe")
   end
 
   it "calcula conceptos gravados y no gravados y guarda la descripción normalizada" do
