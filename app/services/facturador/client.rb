@@ -97,6 +97,26 @@ module Facturador
       request_json(uri, request)
     end
 
+    def cancel(access_token:, issuer_id:, uuid:, motive:, replacement_uuid: nil)
+      ensure_cancel_enabled!
+      raise ArgumentError, I18n.t("cfdi_invoices.provider.missing_token") unless valid_token?(access_token)
+      unless issuer_id.to_s.match?(/\A[1-9][0-9]*\z/) && uuid.is_a?(String) &&
+             CfdiInvoice::UUID_FORMAT.match?(uuid) && CfdiInvoice::CANCELLATION_MOTIVES.include?(motive) &&
+             ((motive == "01" && replacement_uuid.is_a?(String) && CfdiInvoice::UUID_FORMAT.match?(replacement_uuid)) ||
+              (motive != "01" && replacement_uuid.nil?))
+        raise ArgumentError, I18n.t("cfdi_invoices.cancellation.invalid_request")
+      end
+
+      uri = URI.join(@business_url, "/BusinessEmision/api/v1/emisores/#{issuer_id}/comprobantes/#{uuid}")
+      request = Net::HTTP::Delete.new(uri)
+      request["Authorization"] = "Bearer #{access_token}"
+      request["Content-Type"] = "application/json"
+      request.body = JSON.generate(
+        { "motivo" => motive, "folioSustitucion" => replacement_uuid }.compact
+      )
+      request_json(uri, request)
+    end
+
     def ensure_issue_enabled!
       unless ENV["FACTURADOR_ISSUE_ENABLED"] == "true"
         raise ConfigurationError, I18n.t("cfdi_invoices.provider.issue_disabled")
@@ -107,7 +127,7 @@ module Facturador
       ensure_document_sync_enabled!
       validate_document_arguments!(access_token, issuer_id, uuid, "cfdi_invoices.documents.invalid_xml")
 
-      uri = URI.join(@business_url, "/BusinessEmision/api/v1/emisores/#{issuer_id}/descargacomprobantes/#{uuid}")
+      uri = URI.join(@business_url, "/BusinessEmision/api/v1/emisores/#{issuer_id}/descargacomprobantes/#{uuid.upcase}")
       uri.query = URI.encode_www_form(tipoContenido: "xml")
       request = Net::HTTP::Get.new(uri)
       request["Authorization"] = "Bearer #{access_token}"
@@ -119,7 +139,7 @@ module Facturador
       ensure_document_sync_enabled!
       validate_document_arguments!(access_token, issuer_id, uuid, "cfdi_invoices.documents.invalid_pdf")
 
-      uri = URI.join(@business_url, "/BusinessEmision/api/v1/emisores/#{issuer_id}/pdfs/#{uuid}")
+      uri = URI.join(@business_url, "/BusinessEmision/api/v1/emisores/#{issuer_id}/pdfs/#{uuid.upcase}")
       request = Net::HTTP::Post.new(uri)
       request["Authorization"] = "Bearer #{access_token}"
       request["Content-Type"] = "application/json"
@@ -132,7 +152,7 @@ module Facturador
       ensure_document_sync_enabled!
       validate_document_arguments!(access_token, issuer_id, uuid, "cfdi_invoices.documents.invalid_pdf")
 
-      uri = URI.join(@business_url, "/BusinessEmision/api/v1/emisores/#{issuer_id}/comprobantes/#{uuid}/pdf")
+      uri = URI.join(@business_url, "/BusinessEmision/api/v1/emisores/#{issuer_id}/comprobantes/#{uuid.upcase}/pdf")
       request = Net::HTTP::Get.new(uri)
       request["Authorization"] = "Bearer #{access_token}"
       parse_pdf_url(request_body(uri, request, accept: "application/json", limit: MAX_RESPONSE_BYTES))
@@ -155,6 +175,12 @@ module Facturador
     def ensure_email_enabled!
       unless ENV["FACTURADOR_EMAIL_ENABLED"] == "true" && ENV["FACTURADOR_EMAIL_CONTRACT_VALIDATED"] == "true"
         raise ConfigurationError, I18n.t("cfdi_invoices.email.disabled")
+      end
+    end
+
+    def ensure_cancel_enabled!
+      unless ENV["FACTURADOR_CANCEL_ENABLED"] == "true"
+        raise ConfigurationError, I18n.t("cfdi_invoices.cancellation.disabled")
       end
     end
 

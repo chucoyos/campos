@@ -1,4 +1,4 @@
-<div id="cfdi_invoice_status" class="space-y-3" data-controller="poll-replace" data-poll-replace-active-value="<%= invoice.status_queued? || invoice.status_processing? || invoice.status_uncertain? %>">
+<div id="cfdi_invoice_status" class="space-y-3" data-controller="poll-replace" data-poll-replace-active-value="<%= invoice.status_queued? || invoice.status_processing? || invoice.status_uncertain? || invoice.status_cancel_pending? %>">
   <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl"><%= cfdi_heading(invoice) %></h1>
   <div class="flex flex-wrap items-center gap-3">
     <% appearance = cfdi_status_appearance(invoice) %>
@@ -21,6 +21,9 @@
   <% end %>
   <% if invoice.status_processing? || invoice.status_uncertain? %>
     <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t(invoice.status_processing? ? "cfdi_invoices.ui.processing_warning" : "cfdi_invoices.ui.uncertain_warning") %></p>
+  <% end %>
+  <% if invoice.status_cancel_pending? %>
+    <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= t("cfdi_invoices.cancellation.pending") %></p>
   <% end %>
   <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     <div>

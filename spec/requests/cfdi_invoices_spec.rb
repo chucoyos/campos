@@ -95,6 +95,59 @@ RSpec.describe "Facturas", type: :request do
     end
   end
 
+  context "cancelación fiscal" do
+    let(:invoice) { confirmed_invoice_with_invalid_email }
+
+    before do
+      sign_in admin
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_OUTBOX_ENABLED").and_return("true")
+      allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_ENABLED").and_return("true")
+    end
+
+    it "muestra los cuatro motivos y solicita una cancelación administrativa" do
+      get cfdi_invoice_path(invoice)
+      document = Nokogiri::HTML(response.body)
+      form = document.at_css("form[action='#{request_cancel_cfdi_invoice_path(invoice)}']")
+      expect(form.css("select[name='cancellation_motive'] option").map { |option| option["value"] })
+        .to eq(CfdiInvoice::CANCELLATION_MOTIVES)
+      expect(response.body).to include(
+        I18n.t("cfdi_invoices.cancellation.motives.04"),
+        I18n.t("cfdi_invoices.cancellation.replacement_uuid")
+      )
+
+      expect {
+        post request_cancel_cfdi_invoice_path(invoice),
+             params: { lock_version: invoice.lock_version, cancellation_motive: "03" }
+      }.to have_enqueued_job(CfdiCancelInvoiceJob)
+      expect(invoice.reload).to be_status_cancel_pending
+      expect(invoice.operations.order(:attempt).where(kind: :cancel).last.events.where(kind: "cancel_requested")).to exist
+    end
+
+    it "rechaza motivo 01 sin UUID sustituto y solicitudes de clientes" do
+      post request_cancel_cfdi_invoice_path(invoice),
+           params: { lock_version: invoice.lock_version, cancellation_motive: "01" }
+      expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.cancellation.replacement_required"))
+      expect(invoice.reload).to be_status_issued
+
+      sign_out :user
+      sign_in create(:user, :cliente, client: client)
+      post request_cancel_cfdi_invoice_path(invoice),
+           params: { lock_version: invoice.lock_version, cancellation_motive: "02" }
+      expect(response).to redirect_to(root_path)
+      expect(invoice.reload).to be_status_issued
+    end
+
+    it "permite solicitar actualización solamente cuando está pendiente" do
+      invoice.update_columns(status: "cancel_pending", remote_status: "Emitido (Espera Cancelación)")
+      get cfdi_invoice_path(invoice)
+      expect {
+        post reconcile_cancel_cfdi_invoice_path(invoice)
+      }.to have_enqueued_job(CfdiCancelReconcileJob).with(invoice.id)
+      expect(response).to redirect_to(cfdi_invoice_path(invoice))
+    end
+  end
+
   it "permite a administración guardar una proforma sin afirmar que se emitió" do
     sign_in admin
     get new_cfdi_invoice_path
@@ -384,6 +437,63 @@ RSpec.describe "Facturas", type: :request do
     get cfdi_invoice_path(invoice)
     expect(response.body).to include(I18n.t("cfdi_invoices.ui.documents_pending"), sync_documents_cfdi_invoice_path(invoice))
     expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.issue_requested_hint"))
+  end
+
+  it "informa a administración cuando falla la sincronización automática" do
+    invoice = confirmed_invoice_with_invalid_email
+    invoice.operations.find_by!(kind: :sync_documents).update!(
+      error_message: I18n.t("cfdi_invoices.documents.auto_exhausted")
+    )
+    sign_in admin
+    get cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.documents.auto_exhausted"))
+    sign_out :user
+    sign_in create(:user, :cliente, client: client)
+    get cfdi_invoice_path(invoice)
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.documents.auto_exhausted"))
+  end
+
+  it "actualiza documentos con acceso limitado al propietario y controles según el rol" do
+    invoice = create_proforma
+    issue = invoice.operations.sole
+    CfdiIssueLifecycle.claim(issue.id)
+    allow(CfdiDocumentsOutbox).to receive(:enabled?).and_return(true)
+    CfdiIssueLifecycle.confirm(issue.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+    invoice.reload.xml_file.attach(io: StringIO.new("<xml/>"), filename: "factura.xml", content_type: "application/xml")
+
+    sign_in admin
+    get documents_cfdi_invoice_path(invoice)
+    expect(response).to have_http_status(:ok)
+    expect(response.headers["Cache-Control"]).to include("no-store")
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.download_xml"), I18n.t("cfdi_invoices.ui.documents_preparing"))
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.download_pdf"))
+    expect(response.body).to include(sync_documents_cfdi_invoice_path(invoice))
+
+    invoice.operations.find_by!(kind: :sync_documents).update!(error_message: "Error reservado a administración")
+    sign_out :user
+    sign_in create(:user, :cliente, client: client)
+    get documents_cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.documents_retrying"))
+    expect(response.body).not_to include("Error reservado a administración", sync_documents_cfdi_invoice_path(invoice))
+
+    invoice.operations.find_by!(kind: :sync_documents).fail_preflight!
+    get documents_cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.documents_unavailable"), 'data-cfdi-documents-active="false"')
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.download_xml"))
+
+    sign_out :user
+    sign_in create(:user, :cliente, client: create(:client))
+    get documents_cfdi_invoice_path(invoice)
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it "no presenta sincronización automática en curso si está deshabilitada" do
+    invoice = confirmed_invoice_with_invalid_email
+    allow(CfdiDocumentsOutbox).to receive(:enabled?).and_return(false)
+    sign_in admin
+    get documents_cfdi_invoice_path(invoice)
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.documents_pending"), 'data-cfdi-documents-active="false"')
+    expect(response.body).not_to include(I18n.t("cfdi_invoices.ui.documents_preparing"))
   end
 
   context "actualización en vivo" do

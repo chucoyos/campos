@@ -30,6 +30,8 @@
     <% if user_signed_in? && controller_name == "cfdi_invoices" %>
       <%= turbo_stream_from "cfdi_issue", current_user.id %>
       <%= render "cfdi_invoices/issue_progress", invoices: CfdiInvoice.issuing_for(current_user.id).order(:id) %>
+      <%= turbo_stream_from "cfdi_cancel", current_user.id %>
+      <%= render "cfdi_invoices/cancel_progress", invoices: CfdiInvoice.cancelling_for(current_user.id).order(:id) %>
     <% end %>
     <%= render "shared/flash" %>
     <main class="container mx-auto px-5 py-8 flex">

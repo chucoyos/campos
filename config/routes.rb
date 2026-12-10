@@ -71,11 +71,15 @@ Rails.application.routes.draw do
   resources :service_catalog_items, only: %i[index show new create edit update]
   resources :cfdi_invoices, only: %i[index show new create edit update destroy] do
     get :issuing, on: :collection
+    get :cancelling, on: :collection
     post :request_issue, on: :member
     post :retry_issue, on: :member
+    post :request_cancel, on: :member
+    post :reconcile_cancel, on: :member
     post :retry_email, on: :member
     post :resend_email, on: :member
     post :sync_documents, on: :member
+    get :documents, on: :member
     get :download, on: :member
   end
   resources :yard_service_charges, only: :index

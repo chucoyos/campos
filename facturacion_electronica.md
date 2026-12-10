@@ -107,6 +107,8 @@ Las siguientes rutas proceden de las guías públicas y deben verificarse contra
 | PDF | La guía documenta `POST .../pdfs/{uuid}` y después `GET .../comprobantes/{uuid}/pdf`; el resultado puede ser un enlace temporal. Validar formato y recuperación segura. |
 | Correo | `POST .../emisores/{emisorId}/enviocorreo`; restringir destinatarios y permisos, y habilitarlo por separado. |
 
+Las peticiones de XML y PDF envían el UUID en mayúsculas, como la aplicación de referencia, sin modificar el UUID almacenado. Esta diferencia de formato requiere validación con Facturador; no se ha confirmado que explique las respuestas XML vacías.
+
 La guía describe actualizar un comprobante pendiente con `PUT` usando `idComprobante`, mientras que la referencia OpenAPI presenta el parámetro como `{uuid}`. Confirmar identificador, ruta, capitalización, respuestas y disponibilidad con Facturador antes de usarlo. La guía describe `expires_in` en milisegundos pero muestra `3600`; confirmar la unidad real y el comportamiento de renovación, sin codificar una suposición. Las explicaciones de la guía de cancelación incluyen umbrales inconsistentes: no automatizar esas condiciones sin validación fiscal y contractual.
 
 ### Configuración y protección
@@ -153,7 +155,7 @@ Staging:
 - Credenciales de sandbox en las variables del entorno o en las credenciales cifradas de staging; no usar `.env`.
 - `FACTURADOR_ISSUER_RFC`, `FACTURADOR_ISSUER_NAME`, `FACTURADOR_ISSUER_TAX_REGIME`, `FACTURADOR_ISSUER_POSTAL_CODE` y `FACTURADOR_SERIE` con datos de prueba autorizados.
 - Las URLs pueden omitirse para usar el sandbox; deben apuntar a `stagefacturador.com`.
-- Banderas (`FACTURADOR_ISSUE_ENABLED`, `FACTURADOR_OUTBOX_ENABLED`, `FACTURADOR_DOCUMENT_SYNC_ENABLED`, `FACTURADOR_EMAIL_*`) desactivadas salvo para pruebas autorizadas.
+- Banderas (`FACTURADOR_ISSUE_ENABLED`, `FACTURADOR_OUTBOX_ENABLED`, `FACTURADOR_CANCEL_ENABLED`, `FACTURADOR_CANCEL_OUTBOX_ENABLED`, `FACTURADOR_DOCUMENT_SYNC_ENABLED`, `FACTURADOR_EMAIL_*`) desactivadas salvo para pruebas autorizadas.
 - Confirmar que `FACTURADOR_ISSUER_RFC` coincide con la cuenta autenticada; si no coincide, la emisión se bloquea antes de reclamar la operación.
 
 Producción:
@@ -173,9 +175,21 @@ Las tablas de Solid Queue se cargaron con autorización en la base local de desa
 
 Si un proceso desaparece después de reclamar una emisión, esta permanece en procesamiento y no se reemite automáticamente. Su recuperación manual y la resolución segura de resultados inciertos aún no están implementadas; el estado no demuestra que el proveedor haya recibido o rechazado el CFDI. La captura todavía no solicita ni encola automáticamente la emisión.
 
-La descarga de XML exige además `FACTURADOR_DOCUMENT_SYNC_ENABLED=true`, desactivada por defecto. La base actual solo admite facturas confirmadas y valida estructura CFDI 4.0, UUID, RFC del emisor y receptor, moneda y total antes de almacenar el XML; no verifica criptográficamente el sello y no resuelve emisiones inciertas. No está conectada a acciones manuales ni automáticas y debe validarse con XML reales del sandbox antes de habilitarse.
+La sincronización de XML y PDF exige `FACTURADOR_DOCUMENT_SYNC_ENABLED=true`, desactivada por defecto. Al confirmarse una emisión se encola la sincronización y la solicitud queda registrada en la base principal para recuperarse si falla el encolado. Solid Queue revisa las solicitudes cada minuto; las facturas anteriores no se sincronizan retroactivamente. Se permiten hasta tres intentos y un fallo no cambia el estado de emisión; también es posible sincronizar manualmente. El XML debe coincidir con la estructura CFDI 4.0, UUID, RFC del emisor y receptor, moneda y total antes de almacenarse; no se verifica criptográficamente el sello.
+
+El detalle actualiza únicamente la sección de documentos mediante una señal Turbo y una consulta autorizada; mientras la emisión o sincronización estén pendientes, consulta periódicamente como respaldo, incluso cuando los procesos de desarrollo no comparten Action Cable. Cada archivo se ofrece en cuanto está disponible y los errores se muestran según el rol.
 
 El envío de correo requiere `FACTURADOR_EMAIL_ENABLED=true`, `FACTURADOR_EMAIL_CONTRACT_VALIDATED=true` y `FACTURADOR_EMAIL_OUTBOX_ENABLED=true`, desactivadas por defecto. La confirmación de emisión registra una tarea en la base principal y el programador de Solid Queue la revisa cada minuto; la tarea se conserva si falla o se pierde el encolado. Un despacho puede repetirse tras dos minutos, pero el reclamo serializado impide enviar dos veces. Se permiten como máximo tres intentos de autenticación y consulta anteriores al reclamo. Los datos inconsistentes se bloquean para revisión y no detienen el despacho de otras facturas.
+
+### Cancelación segura
+
+La cancelación usa `FACTURADOR_CANCEL_ENABLED=true` y `FACTURADOR_CANCEL_OUTBOX_ENABLED=true`. Administración solicita el motivo desde el detalle de un CFDI emitido; se admiten `01`, `02`, `03` y `04`. Solo `01` requiere el UUID del comprobante sustituto, que se envía como `folioSustitucion`. Las otras claves rechazan un UUID sustituto. La validación existe tanto en Rails como mediante restricciones PostgreSQL.
+
+La solicitud crea una operación `cancel` y conserva motivo, UUID sustituto, actor, snapshots, errores y eventos. El job envía una petición HTTP `DELETE` al endpoint documentado por Facturador; no elimina la factura ni sus documentos de Campos. `subEstatusId=3`, `FAC106` o un estado textual confirmado como cancelado finalizan en `cancelled`. `subEstatusId=4`, `FAC092` o `Espera Cancelación` mantienen `cancel_pending`, porque la aceptación del receptor o la conciliación todavía puede cambiar el resultado. Los timeouts posteriores al envío quedan inciertos y se concilian; no se solicita otra cancelación automáticamente.
+
+Solid Queue revisa operaciones nuevas cada minuto. Las cancelaciones pendientes se concilian cada hora y administración puede solicitar una actualización manual. La conciliación nunca vuelve a timbrar ni repite la solicitud fiscal: solo busca el UUID en el proveedor y aplica un estado confirmado. Los rechazos regresan la factura a emitida, conservando la evidencia para un intento administrativo posterior.
+
+Cuando el proveedor confirma `cancelled`, la misma transacción crea una única operación automática de correo con el disparador `auto_cancel` o `auto_reconcile_cancel`. El envío usa el outbox existente, el UUID y el resumen validados, y respeta las tres banderas de correo. Un fallo o resultado incierto de correo no revierte la cancelación; tampoco se envía mientras la cancelación sigue pendiente o fue rechazada. Si el correo del cliente falta o es inválido, la operación queda fallida y puede reintentarse de forma autorizada.
 
 El servicio consulta exclusivamente el UUID local y verifica el resumen, incluido RFC y total, antes de reclamar el envío; registra el destinatario fiscal actual y la solicitud antes del POST. Solo una respuesta explícitamente aceptada se marca como enviada. Una respuesta ambigua o un fallo posterior al POST queda incierto y bloquea reenvíos; una interrupción tras el reclamo permanece en procesamiento y también requiere revisión. El correo inválido se registra como fallo sin afectar la emisión.
 

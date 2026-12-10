@@ -11,11 +11,19 @@ class CfdiInvoicesController < ApplicationController
            layout: false
   end
 
+  def cancelling
+    authorize CfdiInvoice, :index?
+    render partial: "cfdi_invoices/cancel_progress",
+           locals: { invoices: CfdiInvoice.cancelling_for(current_user.id).order(:id) },
+           layout: false
+  end
+
   def show
     @invoice = policy_scope(CfdiInvoice).includes(:client, :lines, :operations).find(params[:id])
     authorize @invoice
     @events = @invoice.events.order(created_at: :desc, id: :desc).limit(30)
     @issue_operation = @invoice.operations.select(&:kind_issue?).max_by(&:attempt)
+    @cancel_operation = @invoice.operations.select(&:kind_cancel?).max_by(&:attempt)
     @issue_requested = @issue_operation&.events&.exists?(kind: "issue_requested")
     if policy(@invoice).request_issue? || policy(@invoice).retry_issue?
       @issuer = CfdiIssueOutbox.configured_issuer
@@ -134,6 +142,29 @@ class CfdiInvoicesController < ApplicationController
     redirect_to @invoice, alert: error.message
   end
 
+  def request_cancel
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :request_cancel?
+    operation = CfdiCancelOutbox.request(
+      invoice_id: @invoice.id,
+      actor: current_user,
+      lock_version: params[:lock_version],
+      motive: params[:cancellation_motive],
+      replacement_uuid: params[:replacement_uuid]
+    )
+    CfdiCancelOutbox.enqueue_now(operation.id)
+    redirect_to @invoice, notice: t("flash.cfdi_invoices.cancel_requested")
+  rescue CfdiCancelOutbox::Error => error
+    redirect_to @invoice, alert: error.message
+  end
+
+  def reconcile_cancel
+    @invoice = policy_scope(CfdiInvoice).find(params[:id])
+    authorize @invoice, :reconcile_cancel?
+    CfdiCancelReconcileJob.perform_later(@invoice.id)
+    redirect_to @invoice, notice: t("flash.cfdi_invoices.cancel_reconcile_requested")
+  end
+
   def sync_documents
     @invoice = policy_scope(CfdiInvoice).find(params[:id])
     authorize @invoice, :sync_documents?
@@ -142,6 +173,13 @@ class CfdiInvoicesController < ApplicationController
   rescue Facturador::Client::Error, Facturador::InvoiceXmlSync::Error, Facturador::InvoiceXmlValidator::Error,
          Facturador::InvoicePdfSync::Error, ArgumentError => error
     redirect_to @invoice, alert: error.message
+  end
+
+  def documents
+    invoice = policy_scope(CfdiInvoice).includes(:operations).find(params[:id])
+    authorize invoice, :show?
+    response.headers["Cache-Control"] = "no-store"
+    render partial: "cfdi_invoices/documents", locals: { invoice: invoice }
   end
 
   def download

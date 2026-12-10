@@ -6,7 +6,7 @@ module Facturador
       operation = CfdiInvoiceOperation.find(operation_id)
       raise Error, I18n.t("cfdi_invoices.email.invalid_operation") unless operation.kind_email?
       invoice = operation.cfdi_invoice
-      return :not_pending unless operation.status_pending? && invoice.status_issued?
+      return :not_pending unless operation.status_pending? && invoice.emailable?
 
       client.ensure_email_enabled!
       recipient_state = CfdiEmailLifecycle.check_recipient(operation_id)

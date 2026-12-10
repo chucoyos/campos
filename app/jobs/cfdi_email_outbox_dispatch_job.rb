@@ -25,7 +25,7 @@ class CfdiEmailOutboxDispatchJob < ApplicationJob
 
   def pending_operations
     CfdiInvoiceOperation.joins(:cfdi_invoice)
-      .where(kind: :email, status: :pending, cfdi_invoices: { status: :issued })
+      .where(kind: :email, status: :pending, cfdi_invoices: { status: %i[issued cancelled] })
       .where("NOT EXISTS (SELECT 1 FROM cfdi_invoice_events WHERE cfdi_invoice_events.cfdi_invoice_operation_id = cfdi_invoice_operations.id AND cfdi_invoice_events.kind = ?)", "email_outbox_blocked")
       .where("NOT EXISTS (SELECT 1 FROM cfdi_invoice_events WHERE cfdi_invoice_events.cfdi_invoice_operation_id = cfdi_invoice_operations.id AND cfdi_invoice_events.kind = ? AND cfdi_invoice_events.created_at > ?)", "email_dispatch_reserved", CfdiEmailOutbox::RETRY_INTERVAL.ago)
       .order(:id).limit(BATCH_SIZE).pluck(:id)

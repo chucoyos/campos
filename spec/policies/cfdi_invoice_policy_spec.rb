@@ -70,4 +70,14 @@ RSpec.describe CfdiInvoicePolicy do
     expect(described_class.new(admin, invoice).retry_issue?).to be_truthy
     expect(described_class.new(customer, invoice).retry_issue?).to be_falsey
   end
+
+  it "reserva la cancelación y su conciliación a administración" do
+    invoice.update!(uuid: SecureRandom.uuid)
+    invoice.update_column(:status, "issued")
+    expect(described_class.new(admin, invoice).request_cancel?).to be_truthy
+    expect(described_class.new(customer, invoice).request_cancel?).to be_falsey
+    invoice.request_cancellation!
+    expect(described_class.new(admin, invoice).reconcile_cancel?).to be_truthy
+    expect(described_class.new(customer, invoice).reconcile_cancel?).to be_falsey
+  end
 end

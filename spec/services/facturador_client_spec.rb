@@ -126,6 +126,43 @@ RSpec.describe Facturador::Client do
     expect(http).to have_received(:max_retries=).with(0)
   end
 
+  context "al cancelar un CFDI" do
+    let(:uuid) { "7a663b0c-50c5-4765-a8eb-fcce47091062" }
+    let(:body) { '{"esValido":true,"uuid":"7a663b0c-50c5-4765-a8eb-fcce47091062","subEstatusId":4}' }
+
+    before do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_ENABLED").and_return("true")
+    end
+
+    it "usa DELETE y envía el motivo sin borrar datos locales" do
+      client.cancel(access_token: "token", issuer_id: 123, uuid: uuid, motive: "02")
+      request = requests.sole
+      expect(request).to be_a(Net::HTTP::Delete)
+      expect(request.path).to eq("/BusinessEmision/api/v1/emisores/123/comprobantes/#{uuid}")
+      expect(JSON.parse(request.body)).to eq("motivo" => "02")
+    end
+
+    it "incluye el folio sustituto únicamente para el motivo 01" do
+      replacement = "11b7d4c9-690f-4a19-9d65-7ebed8e2ed70"
+      client.cancel(access_token: "token", issuer_id: 123, uuid: uuid, motive: "01", replacement_uuid: replacement)
+      expect(JSON.parse(requests.sole.body)).to eq(
+        "motivo" => "01", "folioSustitucion" => replacement
+      )
+      expect {
+        client.cancel(access_token: "token", issuer_id: 123, uuid: uuid, motive: "02", replacement_uuid: replacement)
+      }.to raise_error(ArgumentError)
+    end
+
+    it "bloquea la petición si la cancelación está deshabilitada" do
+      allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_ENABLED").and_return(nil)
+      expect {
+        client.cancel(access_token: "token", issuer_id: 123, uuid: uuid, motive: "03")
+      }.to raise_error(described_class::ConfigurationError)
+      expect(requests).to be_empty
+    end
+  end
+
   context "al consultar el emisor" do
     let(:body) { '{"emisorid":123}' }
 
@@ -144,6 +181,8 @@ RSpec.describe Facturador::Client do
   end
 
   context "al descargar PDF" do
+    let(:uuid) { "7a663b0c-50c5-4765-a8eb-fcce47091062" }
+
     before do
       allow(ENV).to receive(:[]).and_call_original
       allow(ENV).to receive(:[]).with("FACTURADOR_DOCUMENT_SYNC_ENABLED").and_return("true")
@@ -154,6 +193,17 @@ RSpec.describe Facturador::Client do
         expect { client.download_pdf(url: url) }.to raise_error(described_class::ResponseError, I18n.t("cfdi_invoices.documents.invalid_pdf"))
       end
       expect(requests).to be_empty
+    end
+
+    it "solicita la generación y la URL con el UUID en mayúsculas" do
+      client.generate_pdf(access_token: "token", issuer_id: 123, uuid: uuid)
+      allow(response).to receive(:read_body).and_yield('"https://files.example.test/doc.pdf"')
+      expect(client.pdf_url(access_token: "token", issuer_id: 123, uuid: uuid))
+        .to eq("https://files.example.test/doc.pdf")
+      expect(requests.map(&:path)).to eq([
+        "/BusinessEmision/api/v1/emisores/123/pdfs/#{uuid.upcase}",
+        "/BusinessEmision/api/v1/emisores/123/comprobantes/#{uuid.upcase}/pdf"
+      ])
     end
   end
 
@@ -217,7 +267,7 @@ RSpec.describe Facturador::Client do
 
     it "usa la ruta fija del proveedor y limita la respuesta" do
       expect(client.download_xml(access_token: "token", issuer_id: 123, uuid: uuid)).to eq(body)
-      expect(requests.sole.path).to eq("/BusinessEmision/api/v1/emisores/123/descargacomprobantes/#{uuid}?tipoContenido=xml")
+      expect(requests.sole.path).to eq("/BusinessEmision/api/v1/emisores/123/descargacomprobantes/#{uuid.upcase}?tipoContenido=xml")
       expect(requests.sole["Authorization"]).to eq("Bearer token")
       allow(response).to receive(:read_body).and_yield("x" * (Facturador::InvoiceXmlValidator::MAX_BYTES + 1))
       expect { client.download_xml(access_token: "token", issuer_id: 123, uuid: uuid) }

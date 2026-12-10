@@ -18,6 +18,15 @@ class CfdiEmailOutbox
     end
   end
 
+  def self.enqueue_now(operation_id)
+    return false unless enabled?
+    return false unless reserve_dispatch(operation_id) == :reserved
+
+    CfdiSendInvoiceEmailJob.perform_later(operation_id)
+  rescue CfdiEmailLifecycle::Error
+    false
+  end
+
   def self.begin_preflight(operation_id)
     CfdiIssueLifecycle.with_locked_records(operation_id) do |invoice, operation|
       next [ :not_pending, nil ] unless CfdiEmailLifecycle.pending?(invoice, operation)
@@ -55,7 +64,7 @@ class CfdiEmailOutbox
 
   def self.block_inconsistent(operation_id, requester_revoked: false)
     CfdiIssueLifecycle.with_locked_records(operation_id) do |invoice, operation|
-      next unless operation.kind_email? && invoice.status_issued? && operation.status_pending?
+      next unless operation.kind_email? && invoice.emailable? && operation.status_pending?
       next if operation.events.exists?(kind: "email_outbox_blocked")
 
       message = requester_revoked ? "cfdi_invoices.email.requester_revoked" : "cfdi_invoices.email.inconsistent_operation"

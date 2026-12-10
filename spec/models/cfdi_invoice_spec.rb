@@ -39,6 +39,29 @@ RSpec.describe CfdiInvoice, type: :model do
     expect(invoice.reload).to be_status_queued
   end
 
+  it "solo permite cancelar una factura emitida y confirma desde cancel_pending" do
+    invoice.update!(uuid: SecureRandom.uuid)
+    expect { invoice.request_cancellation! }.to raise_error(AASM::InvalidTransition)
+    invoice.update_column(:status, "issued")
+    invoice.request_cancellation!
+    expect(invoice.reload).to be_status_cancel_pending
+    invoice.confirm_cancellation!
+    expect(invoice.reload).to be_status_cancelled
+  end
+
+  it "exige UUID sustituto únicamente para el motivo 01" do
+    invoice.update_column(:status, "issued")
+    invoice.uuid = SecureRandom.uuid
+    invoice.cancellation_motive = "01"
+    expect(invoice).not_to be_valid
+    invoice.replacement_uuid = SecureRandom.uuid
+    expect(invoice).to be_valid
+    invoice.cancellation_motive = "02"
+    expect(invoice).not_to be_valid
+    invoice.replacement_uuid = nil
+    expect(invoice).to be_valid
+  end
+
   it "rechaza totales inconsistentes" do
     invoice.total = 347
     expect(invoice).not_to be_valid

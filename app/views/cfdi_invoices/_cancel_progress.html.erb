@@ -1,0 +1,8 @@
+<div id="cfdi_cancel_progress" class="<%= invoices.any? ? "pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4" : "hidden" %>" role="status" aria-live="polite" data-controller="poll-replace" data-poll-replace-active-value="<%= invoices.any? %>" data-poll-replace-url-value="<%= cancelling_cfdi_invoices_path %>">
+  <% if invoices.any? %>
+    <div class="flex flex-col items-center gap-4 rounded-3xl bg-white/95 p-8 shadow-md">
+      <%= render "cfdi_invoices/progress_globe" %>
+      <span class="font-medium text-slate-900"><%= t("cfdi_invoices.ui.cancel_progress.title") %></span>
+    </div>
+  <% end %>
+</div>

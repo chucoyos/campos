@@ -4,7 +4,7 @@ class CfdiInvoiceOperation < ApplicationRecord
   belongs_to :cfdi_invoice, inverse_of: :operations
   has_many :events, class_name: "CfdiInvoiceEvent", inverse_of: :cfdi_invoice_operation, dependent: :restrict_with_error
 
-  enum :kind, { issue: "issue", email: "email", sync_documents: "sync_documents" }, prefix: true
+  enum :kind, { issue: "issue", email: "email", sync_documents: "sync_documents", cancel: "cancel" }, prefix: true
   enum :status, { pending: "pending", processing: "processing", succeeded: "succeeded",
                   failed: "failed", uncertain: "uncertain" }, prefix: true
 

@@ -62,18 +62,26 @@ class CfdiEmailLifecycle
 
   def self.pending?(invoice, operation)
     raise Error, I18n.t("cfdi_invoices.email.invalid_operation") unless operation.kind_email?
-    return false unless invoice.status_issued? && operation.status_pending?
+    return false unless invoice.emailable? && operation.status_pending?
     return false if operation.events.exists?(kind: "email_outbox_blocked")
 
     resend = resend?(operation)
     others = invoice.operations.where(kind: :email).where.not(id: operation.id).where.not(status: :failed)
-    others = others.where.not(status: %i[succeeded uncertain]) if resend
+    if cancellation?(operation)
+      return false if others.where(status: %i[pending processing uncertain]).exists?
+
+      others = others.none
+    elsif resend
+      others = others.where.not(status: %i[succeeded uncertain])
+    end
     if !confirmed_issue?(invoice) || !operation.request_snapshot.nil? || !operation.response_snapshot.nil? ||
        operation.started_at.present? || operation.finished_at.present? || others.exists?
       raise Error, I18n.t("cfdi_invoices.email.inconsistent_operation")
     end
     if operation.attempt > 1
-      requests = operation.events.where(kind: %w[email_retry_requested email_resend_requested]).limit(2).to_a
+      requests = operation.events.where(
+        kind: %w[email_retry_requested email_resend_requested email_cancel_requested]
+      ).limit(2).to_a
       raise Error, I18n.t("cfdi_invoices.email.inconsistent_operation") unless requests.one? && requests.first.actor_id
 
       requester = User.lock.find_by(id: requests.first.actor_id)
@@ -87,8 +95,13 @@ class CfdiEmailLifecycle
   end
   private_class_method :resend?
 
+  def self.cancellation?(operation)
+    operation.events.exists?(kind: "email_cancel_requested")
+  end
+  private_class_method :cancellation?
+
   def self.confirmed_issue?(invoice)
-    return false unless invoice.status_issued? && invoice.uuid.is_a?(String) && CfdiInvoice::UUID_FORMAT.match?(invoice.uuid) &&
+    return false unless invoice.emailable? && invoice.uuid.is_a?(String) && CfdiInvoice::UUID_FORMAT.match?(invoice.uuid) &&
                         invoice.provider_id.to_s.match?(/\A[1-9][0-9]{0,18}\z/)
 
     invoice.operations.where(kind: :issue, status: :succeeded).any? do |issue|
@@ -105,7 +118,7 @@ class CfdiEmailLifecycle
   private_class_method :with_locked_records
 
   def self.ensure_processing!(invoice, operation)
-    unless operation.kind_email? && invoice.status_issued? && operation.status_processing?
+    unless operation.kind_email? && invoice.emailable? && operation.status_processing?
       raise Error, I18n.t("cfdi_invoices.email.invalid_operation")
     end
   end

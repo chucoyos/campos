@@ -136,6 +136,51 @@ RSpec.describe "Despacho de correo CFDI" do
     expect(client).to have_received(:send_invoice_email).twice
   end
 
+  it "envía un correo automático al confirmar la cancelación sin revertir el CFDI si falla" do
+    allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_OUTBOX_ENABLED").and_return("true")
+    allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_ENABLED").and_return("true")
+    CfdiSendInvoiceEmailJob.perform_now(operation.id)
+    cancel_operation = CfdiCancelOutbox.request(
+      invoice_id: invoice.id, actor: admin, lock_version: invoice.lock_version, motive: "02"
+    )
+    CfdiCancelLifecycle.claim(cancel_operation.id)
+    allow(CfdiEmailOutbox).to receive(:enqueue_now).and_return(true)
+    CfdiCancelLifecycle.confirm(
+      cancel_operation.id,
+      response: { "esValido" => true, "uuid" => invoice.uuid, "subEstatusId" => 3,
+                  "descripcion" => "Cancelado (Directo)" }
+    )
+    cancellation_email = invoice.operations.where(kind: :email).order(:attempt).last
+    allow(client).to receive(:send_invoice_email).and_raise(Facturador::Client::NetworkError)
+
+    expect { CfdiSendInvoiceEmailJob.perform_now(cancellation_email.id) }
+      .to raise_error(Facturador::Client::NetworkError)
+    expect(invoice.reload).to be_status_cancelled
+    expect(cancellation_email.reload).to be_status_uncertain
+    expect(client).to have_received(:send_invoice_email).twice
+  end
+
+  it "serializa el correo de cancelación detrás de otro correo activo" do
+    allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_OUTBOX_ENABLED").and_return("true")
+    allow(ENV).to receive(:[]).with("FACTURADOR_CANCEL_ENABLED").and_return("true")
+    cancel_operation = CfdiCancelOutbox.request(
+      invoice_id: invoice.id, actor: admin, lock_version: invoice.lock_version, motive: "02"
+    )
+    CfdiCancelLifecycle.claim(cancel_operation.id)
+    allow(CfdiEmailOutbox).to receive(:enqueue_now).and_return(false)
+    CfdiCancelLifecycle.confirm(
+      cancel_operation.id,
+      response: { "esValido" => true, "uuid" => invoice.uuid, "subEstatusId" => 3,
+                  "descripcion" => "Cancelado (Directo)" }
+    )
+    cancellation_email = invoice.operations.where(kind: :email).order(:attempt).last
+
+    expect(CfdiEmailOutbox.begin_preflight(cancellation_email.id).first).to eq(:not_pending)
+    operation.claim!
+    operation.succeed!
+    expect(CfdiEmailOutbox.begin_preflight(cancellation_email.id).first).to eq(:started)
+  end
+
   it "registra el destinatario inválido sin reintentar ni afectar la factura" do
     operation
     profile.update_column(:email, "inválido")

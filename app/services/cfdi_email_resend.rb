@@ -22,7 +22,7 @@ class CfdiEmailResend
   end
 
   def self.resendable?(invoice)
-    CfdiEmailOutbox.enabled? && invoice.status_issued? && CfdiEmailLifecycle.confirmed_issue?(invoice) &&
+    CfdiEmailOutbox.enabled? && invoice.emailable? && CfdiEmailLifecycle.confirmed_issue?(invoice) &&
       invoice.operations.where(kind: :email, status: ACTIVE_STATUSES).none?
   end
 end

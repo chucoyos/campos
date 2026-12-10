@@ -6,7 +6,7 @@ module Facturador
     class Error < StandardError; end
 
     def self.call(invoice:, summary:, recipient:)
-      invalid! unless invoice.status_issued? && invoice.uuid.is_a?(String) &&
+      invalid! unless invoice.emailable? && invoice.uuid.is_a?(String) &&
                       CfdiInvoice::UUID_FORMAT.match?(invoice.uuid) && invoice.receiver_snapshot.is_a?(Hash) &&
                       summary.is_a?(Hash) && recipient.is_a?(String) && recipient.present?
       uuid = summary["uuid"]

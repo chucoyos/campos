@@ -106,10 +106,10 @@ class CfdiIssueLifecycle
     folio = response["folio"]
     snapshot["folio"] = folio.to_s if folio.to_s.match?(/\A[0-9]{1,18}\z/)
 
-    with_locked_records(operation_id) do |invoice, operation|
+    result, document_operation_id = with_locked_records(operation_id) do |invoice, operation|
       raise Error, I18n.t("cfdi_invoices.issue.invalid_operation") unless operation.kind_issue?
       if invoice.status_issued? && operation.status_succeeded? && invoice.uuid == uuid && invoice.provider_id == provider_id.to_s
-        next :already_confirmed
+        next [ :already_confirmed, nil ]
       end
       unless (invoice.status_processing? && operation.status_processing?) ||
              (invoice.status_uncertain? && operation.status_uncertain?)
@@ -122,12 +122,14 @@ class CfdiIssueLifecycle
       invoice.confirm_issue!
       operation.assign_attributes(response_snapshot: snapshot, finished_at: Time.current)
       uncertain ? operation.confirm_uncertain! : operation.succeed!
-      %w[email sync_documents].each do |kind|
-        invoice.operations.create!(kind: kind, attempt: 1, operation_key: SecureRandom.uuid)
-      end
+      invoice.operations.create!(kind: :email, attempt: 1, operation_key: SecureRandom.uuid)
+      documents = invoice.operations.create!(kind: :sync_documents, attempt: 1, operation_key: SecureRandom.uuid)
+      invoice.events.create!(cfdi_invoice_operation: documents, kind: "documents_sync_requested")
       invoice.events.create!(cfdi_invoice_operation: operation, kind: "issue_succeeded")
-      :confirmed
+      [ :confirmed, documents.id ]
     end
+    CfdiDocumentsOutbox.enqueue_now(document_operation_id) if document_operation_id
+    result
   end
 
   PROVIDER_DIAGNOSTIC_KEYS = %w[esValido uuid idComprobante subEstatusId descripcion errores httpStatus body].freeze

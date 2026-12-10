@@ -12,15 +12,25 @@ module CfdiInvoicesHelper
   end
 
   def cfdi_latest_operation(invoice, kind)
-    invoice.operations.select { |operation| operation.public_send(:"kind_#{kind}?") }.max_by(&:attempt)
+    predicate = :"kind_#{kind}?"
+    invoice.operations.select do |operation|
+      if operation.respond_to?(predicate)
+        operation.public_send(predicate)
+      else
+        operation.respond_to?(:kind) && operation.kind.to_s == kind.to_s
+      end
+    end.max_by(&:attempt)
   end
 
   # Solo muestra errores de operaciones que siguen vigentes: la emisión si la factura no está emitida y el correo si falló.
   def cfdi_current_errors(invoice)
     issue = cfdi_latest_operation(invoice, :issue)
     email = cfdi_latest_operation(invoice, :email)
+    cancellation = cfdi_latest_operation(invoice, :cancel)
     errors = []
     errors.concat(Array(cfdi_operation_error(issue))) if !invoice.status_issued? && issue && (issue.status_failed? || issue.status_uncertain?)
+    errors.concat(Array(cfdi_operation_error(cancellation))) if cancellation &&
+      (cancellation.status_failed? || (cancellation.status_uncertain? && !invoice.status_cancel_pending?))
     errors.concat(Array(cfdi_operation_error(email))) if email && (email.status_failed? || email.status_uncertain?)
     errors.uniq
   end
@@ -56,6 +66,8 @@ module CfdiInvoicesHelper
   def cfdi_status_appearance(invoice)
     case invoice.status
     when "issued" then { classes: "bg-emerald-100 text-emerald-900", icon: "verified" }
+    when "cancelled" then { classes: "bg-slate-200 text-slate-900", icon: "block" }
+    when "cancel_pending" then { classes: "bg-amber-100 text-amber-900", icon: "pending" }
     when "rejected" then { classes: "bg-red-100 text-red-900", icon: "error" }
     when "uncertain" then { classes: "bg-amber-100 text-amber-900", icon: "help" }
     when "processing" then { classes: "bg-sky-100 text-sky-900", icon: "hourglass_top" }
@@ -103,7 +115,11 @@ module CfdiInvoicesHelper
                  cfdi_invoices.issue.requester_revoked cfdi_invoices.issue.inconsistent_pending
                  cfdi_invoices.email.invalid_recipient cfdi_invoices.email.disabled cfdi_invoices.email.uncertain
                  cfdi_invoices.email.inconsistent_operation cfdi_invoices.email.preflight_failed
-                 cfdi_invoices.email.preflight_exhausted cfdi_invoices.email.requester_revoked]
+                 cfdi_invoices.email.preflight_exhausted cfdi_invoices.email.requester_revoked
+                 cfdi_invoices.cancellation.disabled cfdi_invoices.cancellation.pending
+                 cfdi_invoices.cancellation.provider_rejected cfdi_invoices.cancellation.uncertain
+                 cfdi_invoices.cancellation.preflight_failed cfdi_invoices.cancellation.preflight_exhausted
+                 cfdi_invoices.cancellation.requester_revoked cfdi_invoices.cancellation.inconsistent_operation]
     allowed.map { |key| t(key) }.find { |message| message == operation.error_message } ||
       t("cfdi_invoices.ui.error_generic")
   end

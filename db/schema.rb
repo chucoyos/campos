@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_162000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -301,7 +301,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_020000) do
     t.index ["cfdi_invoice_id"], name: "index_cfdi_invoice_operations_on_cfdi_invoice_id"
     t.index ["operation_key"], name: "index_cfdi_invoice_operations_on_operation_key", unique: true
     t.check_constraint "attempt > 0", name: "cfdi_invoice_operations_attempt_valid"
-    t.check_constraint "kind::text = ANY (ARRAY['issue'::character varying, 'email'::character varying, 'sync_documents'::character varying]::text[])", name: "cfdi_invoice_operations_kind_valid"
+    t.check_constraint "kind::text = ANY (ARRAY['issue'::character varying, 'email'::character varying, 'sync_documents'::character varying, 'cancel'::character varying]::text[])", name: "cfdi_invoice_operations_kind_valid"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'uncertain'::character varying]::text[])", name: "cfdi_invoice_operations_status_valid"
   end
 
@@ -323,12 +323,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_020000) do
     t.integer "lock_version", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "cancellation_motive"
+    t.uuid "replacement_uuid"
+    t.datetime "cancelled_at"
+    t.index ["cancelled_at"], name: "index_cfdi_invoices_on_cancelled_at"
     t.index ["client_id"], name: "index_cfdi_invoices_on_client_id"
     t.index ["created_by_id"], name: "index_cfdi_invoices_on_created_by_id"
+    t.index ["status"], name: "index_cfdi_invoices_on_pending_cancellation", where: "((status)::text = 'cancel_pending'::text)"
     t.index ["status"], name: "index_cfdi_invoices_on_status"
     t.index ["uuid"], name: "index_cfdi_invoices_on_uuid", unique: true
+    t.check_constraint "cancellation_motive IS NULL AND replacement_uuid IS NULL OR cancellation_motive::text = '01'::text AND replacement_uuid IS NOT NULL OR cancellation_motive::text <> '01'::text AND replacement_uuid IS NULL", name: "cfdi_invoices_replacement_uuid_valid"
+    t.check_constraint "cancellation_motive IS NULL OR (cancellation_motive::text = ANY (ARRAY['01'::character varying, '02'::character varying, '03'::character varying, '04'::character varying]::text[]))", name: "cfdi_invoices_cancellation_motive_valid"
     t.check_constraint "currency::text = 'MXN'::text", name: "cfdi_invoices_currency_valid"
-    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'processing'::character varying, 'uncertain'::character varying, 'rejected'::character varying, 'issued'::character varying]::text[])", name: "cfdi_invoices_status_valid"
+    t.check_constraint "status::text = ANY (ARRAY['queued'::character varying, 'processing'::character varying, 'uncertain'::character varying, 'rejected'::character varying, 'issued'::character varying, 'cancel_pending'::character varying, 'cancelled'::character varying]::text[])", name: "cfdi_invoices_status_valid"
     t.check_constraint "subtotal >= 0::numeric AND tax_amount >= 0::numeric AND total = (subtotal + tax_amount)", name: "cfdi_invoices_amounts_valid"
   end
 

@@ -36,7 +36,7 @@ module Facturador
     end
 
     def self.validate_invoice!(invoice)
-      return if invoice.status_issued? && invoice.uuid.present?
+      return if invoice.emailable? && invoice.uuid.present?
 
       raise Error, I18n.t("cfdi_invoices.documents.not_syncable")
     end

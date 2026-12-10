@@ -43,7 +43,7 @@ RSpec.describe CfdiIssueLifecycle do
     expect(operation.reload).to be_status_succeeded
     expect(operation.response_snapshot).not_to have_key("access_token")
     expect(invoice.operations.where(status: "pending").pluck(:kind)).to match_array(%w[email sync_documents])
-    expect(invoice.events.pluck(:kind)).to eq(%w[issue_started issue_succeeded])
+    expect(invoice.events.pluck(:kind)).to include("issue_started", "issue_succeeded", "documents_sync_requested")
   end
 
   it "no confirma una respuesta ambigua ni crea tareas posteriores" do

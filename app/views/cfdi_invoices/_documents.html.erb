@@ -1,0 +1,42 @@
+<% documents_operation = cfdi_latest_operation(invoice, :sync_documents) %>
+<% missing_documents = !invoice.xml_file.attached? || !invoice.pdf_file.attached? %>
+<% awaiting_issue = (invoice.status_queued? || invoice.status_processing? || invoice.status_uncertain?) && invoice.events.exists?(kind: "issue_requested") %>
+<% automatic_sync = invoice.status_issued? && missing_documents && CfdiDocumentsOutbox.enabled? && documents_operation&.status_pending? && documents_operation.events.exists?(kind: "documents_sync_requested") %>
+<% documents_state = [invoice.cache_key_with_version, documents_operation&.cache_key_with_version, invoice.xml_file.attached?, invoice.pdf_file.attached?, !!awaiting_issue, !!automatic_sync] %>
+<div id="cfdi_documents_content" data-cfdi-documents-active="<%= !!(awaiting_issue || automatic_sync) %>" data-cfdi-documents-state="<%= documents_state.to_json %>">
+  <% if invoice.emailable? %>
+    <section class="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
+      <h2 class="flex items-center gap-2 text-xl font-semibold"><%= material_icon "description" %> <%= t("cfdi_invoices.ui.documents") %></h2>
+      <p class="text-sm text-slate-700"><%= t("cfdi_invoices.ui.documents_hint") %></p>
+      <% if invoice.xml_file.attached? || invoice.pdf_file.attached? %>
+        <div class="flex flex-wrap gap-2">
+          <% if invoice.xml_file.attached? %>
+            <%= link_to download_cfdi_invoice_path(invoice, type: "xml"), data: { turbo: false },
+                class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-sky-800 px-5 font-medium text-sky-800 transition-all duration-200 ease-out hover:bg-sky-50 active:scale-95" do %>
+              <%= material_icon "code" %> <%= t("cfdi_invoices.ui.download_xml") %>
+            <% end %>
+          <% end %>
+          <% if invoice.pdf_file.attached? %>
+            <%= link_to download_cfdi_invoice_path(invoice, type: "pdf"), data: { turbo: false },
+                class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-sky-800 px-5 font-medium text-sky-800 transition-all duration-200 ease-out hover:bg-sky-50 active:scale-95" do %>
+              <%= material_icon "picture_as_pdf" %> <%= t("cfdi_invoices.ui.download_pdf") %>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+      <% if missing_documents && documents_operation&.error_message.present? %>
+        <p class="rounded-2xl bg-amber-50 p-4 text-amber-900" role="status"><%= current_user.admin? ? documents_operation.error_message : t(automatic_sync ? "cfdi_invoices.ui.documents_retrying" : "cfdi_invoices.ui.documents_unavailable") %></p>
+      <% elsif automatic_sync %>
+        <p class="rounded-2xl bg-sky-50 p-4 text-sky-900" role="status"><%= t("cfdi_invoices.ui.documents_preparing") %></p>
+      <% elsif missing_documents && !invoice.xml_file.attached? && !invoice.pdf_file.attached? %>
+        <p class="rounded-2xl bg-slate-100 p-4 text-slate-700"><%= t("cfdi_invoices.ui.documents_pending") %></p>
+      <% end %>
+      <% if policy(invoice).sync_documents? %>
+        <%= button_to sync_documents_cfdi_invoice_path(invoice),
+            class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+          <%= material_icon "sync" %> <%= t("cfdi_invoices.ui.sync_documents") %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+</div>
