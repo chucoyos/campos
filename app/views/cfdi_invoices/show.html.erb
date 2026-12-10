@@ -97,38 +97,6 @@
       <% end %>
     </section>
   <% end %>
-  <% if policy(@invoice).request_cancel? %>
-    <section class="space-y-4 rounded-3xl bg-amber-50 p-5 shadow-sm sm:p-8" data-controller="cfdi-cancellation-form">
-      <h2 class="flex items-center gap-2 text-xl font-semibold text-amber-950"><%= material_icon "cancel" %> <%= t("cfdi_invoices.cancellation.title") %></h2>
-      <p class="text-sm text-amber-900"><%= t("cfdi_invoices.cancellation.warning") %></p>
-      <%= form_with url: request_cancel_cfdi_invoice_path(@invoice), method: :post, class: "space-y-4" do %>
-        <%= hidden_field_tag :lock_version, @invoice.lock_version %>
-        <div>
-          <%= label_tag :cancellation_motive, t("cfdi_invoices.cancellation.motive"), class: "mb-1 block font-medium" %>
-          <%= select_tag :cancellation_motive,
-              options_for_select(CfdiInvoice::CANCELLATION_MOTIVES.map { |motive| [t("cfdi_invoices.cancellation.motives.#{motive}"), motive] }, "02"),
-              data: { cfdi_cancellation_form_target: "motive", action: "change->cfdi-cancellation-form#toggleReplacement" },
-              class: "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-900" %>
-        </div>
-        <div data-cfdi-cancellation-form-target="replacement" hidden>
-          <%= label_tag :replacement_uuid, t("cfdi_invoices.cancellation.replacement_uuid"), class: "mb-1 block font-medium" %>
-          <%= text_field_tag :replacement_uuid, nil,
-              pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
-              placeholder: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-              class: "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-slate-900" %>
-          <p class="mt-1 text-xs text-amber-900"><%= t("cfdi_invoices.cancellation.replacement_hint") %></p>
-        </div>
-        <%= button_tag type: :submit, disabled: !CfdiCancelOutbox.enabled?,
-            data: { turbo_confirm: t("cfdi_invoices.cancellation.confirm") },
-            class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-amber-500 px-5 font-medium text-slate-950 transition-all duration-200 ease-out hover:bg-amber-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" do %>
-          <%= material_icon "cancel" %> <%= t("cfdi_invoices.cancellation.request") %>
-        <% end %>
-        <% unless CfdiCancelOutbox.enabled? %>
-          <p class="text-sm text-amber-900"><%= t("cfdi_invoices.cancellation.disabled") %></p>
-        <% end %>
-      <% end %>
-    </section>
-  <% end %>
   <% if @invoice.status_cancel_pending? %>
     <section class="space-y-4 rounded-3xl bg-amber-50 p-5 shadow-sm sm:p-8" role="status">
       <% cancellation_pending = @cancel_operation&.events&.exists?(kind: "cancel_pending") %>
@@ -196,33 +164,6 @@
     <span id="cfdi_documents_signal" hidden></span>
     <%= render "cfdi_invoices/documents", invoice: @invoice %>
   </div>
-  <% latest_email = cfdi_latest_operation(@invoice, :email) %>
-  <% if @invoice.emailable? || latest_email %>
-    <section class="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
-      <h2 class="flex items-center gap-2 text-xl font-semibold"><%= material_icon "mail" %> <%= t("cfdi_invoices.ui.email_card") %></h2>
-      <p class="text-sm text-slate-700"><%= t("cfdi_invoices.ui.email_auto_hint") %></p>
-      <p><strong><%= t("cfdi_invoices.ui.mail") %>:</strong> <%= t("cfdi_invoices.ui.mail_states.#{cfdi_mail_state(@invoice)}") %></p>
-      <% if policy(@invoice).retry_email? && CfdiEmailRetry.retryable?(@invoice, latest_email) %>
-        <div class="space-y-3 rounded-2xl bg-amber-50 p-4 text-amber-900">
-          <p><%= t("cfdi_invoices.ui.email_retry_hint") %></p>
-          <% profile_path = @invoice.client.client_fiscal_profile ? edit_client_fiscal_profile_path(@invoice.client) : new_client_fiscal_profile_path(@invoice.client) %>
-          <%= link_to t("cfdi_invoices.ui.edit_fiscal_profile"), profile_path, class: "inline-flex min-h-12 items-center font-medium underline" %>
-          <%= button_to retry_email_cfdi_invoice_path(@invoice), params: { email_operation_id: latest_email.id },
-              class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
-            <%= material_icon "forward_to_inbox" %> <%= t("cfdi_invoices.ui.retry_email") %>
-          <% end %>
-        </div>
-      <% elsif policy(@invoice).resend_email? && CfdiEmailResend.resendable?(@invoice) %>
-        <div class="space-y-3 rounded-2xl bg-sky-50 p-4 text-sky-900">
-          <p><%= t("cfdi_invoices.ui.resend_email_hint") %></p>
-          <%= button_to resend_email_cfdi_invoice_path(@invoice),
-              class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
-            <%= material_icon "forward_to_inbox" %> <%= t("cfdi_invoices.ui.resend_email") %>
-          <% end %>
-        </div>
-      <% end %>
-    </section>
-  <% end %>
   <details class="rounded-2xl bg-white p-5 shadow-sm">
     <summary class="cursor-pointer font-semibold"><%= t("cfdi_invoices.ui.events") %></summary>
     <% if @events.empty? %><p class="mt-3 text-slate-600"><%= t("cfdi_invoices.ui.no_data") %></p><% end %>

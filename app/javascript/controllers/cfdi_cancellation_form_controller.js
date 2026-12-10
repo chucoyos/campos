@@ -10,6 +10,8 @@ export default class extends Controller {
   toggleReplacement() {
     const required = this.motiveTarget.value === "01"
     this.replacementTarget.hidden = !required
-    this.replacementTarget.querySelector("input").required = required
+    const input = this.replacementTarget.querySelector("input")
+    input.required = required
+    if (!required) input.value = ""
   }
 }

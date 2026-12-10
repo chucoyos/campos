@@ -179,6 +179,8 @@ La sincronización de XML y PDF exige `FACTURADOR_DOCUMENT_SYNC_ENABLED=true`, d
 
 El detalle actualiza únicamente la sección de documentos mediante una señal Turbo y una consulta autorizada; mientras la emisión o sincronización estén pendientes, consulta periódicamente como respaldo, incluso cuando los procesos de desarrollo no comparten Action Cable. Cada archivo se ofrece en cuanto está disponible y los errores se muestran según el rol.
 
+En el detalle, el icono de correo es verde únicamente cuando el proveedor aceptó el último envío y rojo en los demás estados; su etiqueta distingue pendiente, procesamiento, fallo y resultado incierto. Las acciones autorizadas de correo y cancelación aparecen después de los documentos. La cancelación se confirma en un diálogo con el motivo y, para el motivo `01`, el UUID sustituto.
+
 El envío de correo requiere `FACTURADOR_EMAIL_ENABLED=true`, `FACTURADOR_EMAIL_CONTRACT_VALIDATED=true` y `FACTURADOR_EMAIL_OUTBOX_ENABLED=true`, desactivadas por defecto. La confirmación de emisión registra una tarea en la base principal y el programador de Solid Queue la revisa cada minuto; la tarea se conserva si falla o se pierde el encolado. Un despacho puede repetirse tras dos minutos, pero el reclamo serializado impide enviar dos veces. Se permiten como máximo tres intentos de autenticación y consulta anteriores al reclamo. Los datos inconsistentes se bloquean para revisión y no detienen el despacho de otras facturas.
 
 ### Cancelación segura

@@ -40,13 +40,18 @@ export default class extends Controller {
       const page = new DOMParser().parseFromString(await response.text(), "text/html")
       const fresh = page.getElementById("cfdi_documents_content")
       const current = this.element.querySelector("#cfdi_documents_content")
-      if (!fresh || !current) throw new Error("Sección de documentos no disponible")
+      const freshActions = page.getElementById("cfdi_invoice_actions")
+      const currentActions = this.element.querySelector("#cfdi_invoice_actions")
+      if (!fresh || !current || !freshActions || !currentActions) throw new Error("Sección de documentos no disponible")
 
+      this.observer.disconnect()
       if (current.dataset.cfdiDocumentsState !== fresh.dataset.cfdiDocumentsState) {
-        this.observer.disconnect()
         current.replaceWith(fresh)
-        this.observer.observe(this.element, { childList: true })
       }
+      if (!currentActions.querySelector("dialog[open]") && currentActions.dataset.cfdiActionsState !== freshActions.dataset.cfdiActionsState) {
+        currentActions.replaceWith(freshActions)
+      }
+      this.observer.observe(this.element, { childList: true })
       this.updateTimer()
     } catch (error) {
       if (error.name !== "AbortError") console.error("No se pudo actualizar la sección de documentos:", error)

@@ -109,6 +109,8 @@ RSpec.describe "Facturas", type: :request do
       get cfdi_invoice_path(invoice)
       document = Nokogiri::HTML(response.body)
       form = document.at_css("form[action='#{request_cancel_cfdi_invoice_path(invoice)}']")
+      expect(form.ancestors("dialog").first["aria-labelledby"]).to eq("cfdi-cancellation-title")
+      expect(document.at_css("#cfdi_documents_content + #cfdi_invoice_actions")).to be_present
       expect(form.css("select[name='cancellation_motive'] option").map { |option| option["value"] })
         .to eq(CfdiInvoice::CANCELLATION_MOTIVES)
       expect(response.body).to include(
@@ -264,6 +266,27 @@ RSpec.describe "Facturas", type: :request do
     expect(icon["class"]).to include("text-emerald-700")
   end
 
+  it "distingue en el detalle el resultado del último correo sin asumir que un estado incierto fue enviado" do
+    invoice = create_proforma
+    invoice.update_columns(status: "issued", uuid: SecureRandom.uuid)
+    sign_in admin
+    get cfdi_invoice_path(invoice)
+    icon = Nokogiri::HTML(response.body).at_css("#cfdi_invoice_status [role=img][aria-label='#{I18n.t("cfdi_invoices.ui.mail_states.pending")}']")
+    expect(icon["class"]).to include("text-red-700")
+
+    email = invoice.operations.create!(kind: :email, attempt: 1, operation_key: SecureRandom.uuid)
+    email.claim!
+    email.mark_uncertain!
+    get cfdi_invoice_path(invoice)
+    icon = Nokogiri::HTML(response.body).at_css("#cfdi_invoice_status [role=img][aria-label='#{I18n.t("cfdi_invoices.ui.mail_states.uncertain")}']")
+    expect(icon["class"]).to include("text-red-700")
+
+    email.confirm_uncertain!
+    get cfdi_invoice_path(invoice)
+    icon = Nokogiri::HTML(response.body).at_css("#cfdi_invoice_status [role=img][aria-label='#{I18n.t("cfdi_invoices.ui.mail_states.succeeded")}']")
+    expect(icon["class"]).to include("text-emerald-700")
+  end
+
   it "permite modificar una proforma pendiente y presenta su evento" do
     invoice = create_proforma
     sign_in admin
@@ -360,7 +383,7 @@ RSpec.describe "Facturas", type: :request do
     previous = invoice.operations.find_by!(kind: :email)
     sign_in admin
     get cfdi_invoice_path(invoice)
-    expect(response.body).to include(I18n.t("cfdi_invoices.ui.retry_email"), edit_client_fiscal_profile_path(client))
+    expect(response.body).to include(I18n.t("cfdi_invoices.ui.retry_email"))
     post retry_email_cfdi_invoice_path(invoice), params: { email_operation_id: { id: previous.id } }
     expect(flash[:alert]).to eq(I18n.t("cfdi_invoices.email.not_retryable"))
     expect(invoice.operations.where(kind: :email).count).to eq(1)

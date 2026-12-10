@@ -2,8 +2,10 @@
 <% missing_documents = !invoice.xml_file.attached? || !invoice.pdf_file.attached? %>
 <% awaiting_issue = (invoice.status_queued? || invoice.status_processing? || invoice.status_uncertain?) && invoice.events.exists?(kind: "issue_requested") %>
 <% automatic_sync = invoice.status_issued? && missing_documents && CfdiDocumentsOutbox.enabled? && documents_operation&.status_pending? && documents_operation.events.exists?(kind: "documents_sync_requested") %>
-<% documents_state = [invoice.cache_key_with_version, documents_operation&.cache_key_with_version, invoice.xml_file.attached?, invoice.pdf_file.attached?, !!awaiting_issue, !!automatic_sync] %>
-<div id="cfdi_documents_content" data-cfdi-documents-active="<%= !!(awaiting_issue || automatic_sync) %>" data-cfdi-documents-state="<%= documents_state.to_json %>">
+<% latest_email = cfdi_latest_operation(invoice, :email) %>
+<% email_active = CfdiEmailOutbox.enabled? && latest_email && (latest_email.status_pending? || latest_email.status_processing?) %>
+<% documents_state = [invoice.cache_key_with_version, documents_operation&.cache_key_with_version, invoice.xml_file.attached?, invoice.pdf_file.attached?, !!awaiting_issue, !!automatic_sync, !!email_active] %>
+<div id="cfdi_documents_content" data-cfdi-documents-active="<%= !!(awaiting_issue || automatic_sync || email_active) %>" data-cfdi-documents-state="<%= documents_state.to_json %>">
   <% if invoice.emailable? %>
     <section class="space-y-4 rounded-3xl bg-white p-5 shadow-sm sm:p-8">
       <h2 class="flex items-center gap-2 text-xl font-semibold"><%= material_icon "description" %> <%= t("cfdi_invoices.ui.documents") %></h2>
@@ -40,3 +42,4 @@
     </section>
   <% end %>
 </div>
+<%= render "cfdi_invoices/actions", invoice: invoice, latest_email: latest_email %>

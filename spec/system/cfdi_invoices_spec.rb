@@ -176,11 +176,97 @@ RSpec.describe "Captura de proformas", type: :system do
     visit cfdi_invoice_path(invoice)
     button = find_button(I18n.t("cfdi_invoices.ui.retry_email"))
     expect(button.native.rect.height).to be >= 48
-    expect(page).to have_link(I18n.t("cfdi_invoices.ui.edit_fiscal_profile"), href: edit_client_fiscal_profile_path(client))
     button.click
     expect(page).to have_content(I18n.t("flash.cfdi_invoices.email_retry_requested"))
     expect(page).to have_no_button(I18n.t("cfdi_invoices.ui.retry_email"))
     expect(invoice.operations.find_by!(kind: :email, attempt: 2)).to be_status_pending
+  end
+
+  it "agrupa acciones debajo de documentos y solicita la cancelación desde un diálogo accesible" do
+    client = create(:client)
+    create(:client_fiscal_profile, client: client)
+    invoice = CfdiInvoice.create!(client: client, created_by: @admin, subtotal: 0, tax_amount: 0, total: 0)
+    issue = invoice.operations.create!(kind: :issue, attempt: 1, operation_key: SecureRandom.uuid)
+    allow(CfdiCancelOutbox).to receive(:enabled?).and_return(true)
+    allow(CfdiEmailOutbox).to receive(:enabled?).and_return(true)
+    CfdiIssueLifecycle.claim(issue.id)
+    CfdiIssueLifecycle.confirm(issue.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+    email = invoice.operations.find_by!(kind: :email)
+    email.claim!
+    email.succeed!
+    visit cfdi_invoice_path(invoice)
+    expect(page).to have_css("#cfdi_documents_content + #cfdi_invoice_actions")
+    [ [ 390, 844 ], [ 1366, 768 ] ].each do |width, height|
+      page.driver.browser.manage.window.resize_to(width, height)
+      layout = page.evaluate_script(<<~JS)
+        (() => {
+          const documents = document.querySelector("#cfdi_documents_content").getBoundingClientRect()
+          const actions = document.querySelector("#cfdi_invoice_actions").getBoundingClientRect()
+          const cancel = document.querySelector("#cfdi_invoice_actions [data-action='modal#open']").getBoundingClientRect()
+          return { gap: actions.top - documents.bottom, right: actions.right - cancel.right }
+        })()
+      JS
+      expect(layout["gap"]).to be >= 20
+      expect(layout["right"]).to be_within(1).of(0)
+    end
+    page.driver.browser.manage.window.resize_to(390, 844)
+    within("#cfdi_invoice_actions") do
+      expect(page).to have_button(I18n.t("cfdi_invoices.ui.resend_email"))
+      click_button I18n.t("cfdi_invoices.cancellation.title")
+    end
+    replacement = SecureRandom.uuid
+    within("dialog[open]") do
+      expect(page).to have_content(I18n.t("cfdi_invoices.cancellation.warning"))
+      expect(page).to have_select("cancellation_motive", selected: I18n.t("cfdi_invoices.cancellation.motives.02"))
+      expect(page).to have_no_field("replacement_uuid")
+      select I18n.t("cfdi_invoices.cancellation.motives.01"), from: "cancellation_motive"
+      expect(page).to have_field("replacement_uuid", with: "")
+      expect(find_field("replacement_uuid")[:required]).to be_truthy
+      fill_in "replacement_uuid", with: SecureRandom.uuid
+      select I18n.t("cfdi_invoices.cancellation.motives.02"), from: "cancellation_motive"
+      select I18n.t("cfdi_invoices.cancellation.motives.01"), from: "cancellation_motive"
+      expect(page).to have_field("replacement_uuid", with: "")
+      fill_in "replacement_uuid", with: replacement
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")).to be(true)
+    end
+    invoice.reload.xml_file.attach(io: StringIO.new("<xml/>"), filename: "factura.xml", content_type: "application/xml")
+    page.execute_script("document.getElementById('cfdi_documents_signal').replaceWith(document.getElementById('cfdi_documents_signal').cloneNode())")
+    expect(page).to have_link(I18n.t("cfdi_invoices.ui.download_xml"), wait: 5)
+    within("dialog[open]") do
+      expect(page).to have_field("replacement_uuid", with: replacement)
+      find("button[aria-label='#{I18n.t("cfdi_invoices.cancellation.close")}']").click
+    end
+    expect(page).to have_no_css("dialog[open]")
+    expect(page).to have_css("#cfdi_invoice_actions input[name=lock_version][value='#{invoice.reload.lock_version}']", visible: :all, wait: 5)
+    click_button I18n.t("cfdi_invoices.cancellation.title")
+    within("dialog[open]") do
+      select I18n.t("cfdi_invoices.cancellation.motives.01"), from: "cancellation_motive"
+      fill_in "replacement_uuid", with: replacement
+      click_button I18n.t("cfdi_invoices.cancellation.request")
+    end
+    expect(page).to have_content(I18n.t("cfdi_invoices.cancellation.requested_title"))
+    expect(invoice.reload.status).to eq("cancel_pending")
+    expect(invoice.replacement_uuid).to eq(replacement)
+  end
+
+  it "actualiza el color del correo y sus acciones sin recargar la factura" do
+    client = create(:client)
+    create(:client_fiscal_profile, client: client)
+    invoice = CfdiInvoice.create!(client: client, created_by: @admin, subtotal: 0, tax_amount: 0, total: 0)
+    issue = invoice.operations.create!(kind: :issue, attempt: 1, operation_key: SecureRandom.uuid)
+    allow(CfdiEmailOutbox).to receive(:enabled?).and_return(true)
+    CfdiIssueLifecycle.claim(issue.id)
+    CfdiIssueLifecycle.confirm(issue.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+    email = invoice.operations.find_by!(kind: :email)
+    visit cfdi_invoice_path(invoice)
+    expect(page).to have_css("#cfdi_invoice_status [role=img].text-red-700")
+    page.execute_script("window.cfdiMailPageMarker = 'sin recarga'")
+    email.claim!
+    email.succeed!
+    invoice.events.create!(kind: "email_succeeded", cfdi_invoice_operation: email)
+    expect(page).to have_css("#cfdi_invoice_status [role=img].text-emerald-700", wait: 12)
+    expect(page).to have_button(I18n.t("cfdi_invoices.ui.resend_email"), wait: 12)
+    expect(page.evaluate_script("window.cfdiMailPageMarker")).to eq("sin recarga")
   end
 
   it "revisa y solicita una emisión desde una pantalla móvil" do

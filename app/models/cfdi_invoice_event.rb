@@ -8,13 +8,32 @@ class CfdiInvoiceEvent < ApplicationRecord
 
   before_update :prevent_modification
   before_destroy :prevent_modification
-  after_create_commit :broadcast_documents_change, if: :documents_change?
+  after_create_commit :broadcast_documents_change, if: -> { documents_change? || email_change? }
+  after_create_commit :broadcast_email_status, if: :email_change?
 
   private
 
   def documents_change?
     %w[issue_succeeded documents_sync_started documents_sync_failed documents_sync_exhausted
        documents_sync_succeeded xml_stored pdf_stored].include?(kind)
+  end
+
+  def email_change?
+    %w[email_started email_succeeded email_uncertain email_disabled_before_post email_preflight_failed
+       email_preflight_exhausted email_outbox_blocked email_retry_requested email_resend_requested
+       email_cancel_requested].include?(kind)
+  end
+
+  def broadcast_email_status
+    invoice = CfdiInvoice.find(cfdi_invoice_id)
+    Turbo::StreamsChannel.broadcast_replace_to(
+      "cfdi_invoice", cfdi_invoice_id,
+      target: "cfdi_invoice_status",
+      partial: "cfdi_invoices/live_status",
+      locals: { invoice: invoice, issue_requested: invoice.events.exists?(kind: "issue_requested") }
+    )
+  rescue StandardError, LoadError => error
+    Rails.logger.error("[CfdiInvoiceEvent] broadcast de correo falló: #{error.class}: #{error.message}")
   end
 
   def broadcast_documents_change
