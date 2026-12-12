@@ -33,7 +33,18 @@
       <%= turbo_stream_from "cfdi_cancel", current_user.id %>
       <%= render "cfdi_invoices/cancel_progress", invoices: CfdiInvoice.cancelling_for(current_user.id).order(:id) %>
     <% end %>
+    <% issue_tracking = flash[:cfdi_issue_tracking] %>
+    <% flash.delete(:cfdi_issue_tracking) %>
     <%= render "shared/flash" %>
+    <% if user_signed_in? && current_user.admin? %>
+      <div data-controller="cfdi-issue-notice"
+           data-cfdi-issue-notice-url-value="<%= issue_notices_cfdi_invoices_path(format: :json) %>"
+           data-cfdi-issue-notice-user-value="<%= current_user.id %>"
+           data-cfdi-issue-notice-operation-value="<%= issue_tracking %>"
+           data-action="online@window->cfdi-issue-notice#refresh">
+        <template data-cfdi-issue-notice-target="template"><%= render "shared/flash_message", type: :notice, message: t("flash.cfdi_invoices.issue_confirmed") %></template>
+      </div>
+    <% end %>
     <main class="container mx-auto px-5 py-8 flex">
       <%= yield %>
     </main>

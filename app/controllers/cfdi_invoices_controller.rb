@@ -11,6 +11,21 @@ class CfdiInvoicesController < ApplicationController
            layout: false
   end
 
+  def issue_notices
+    authorize CfdiInvoice, :index?
+    ids = Array(params[:ids]).first(50).select { |id| id.is_a?(String) && id.match?(/\A[1-9][0-9]{0,18}\z/) }
+    requested = CfdiInvoiceEvent.where(kind: "issue_requested", actor_id: current_user.id)
+                                .select(:cfdi_invoice_operation_id)
+    operations = CfdiInvoiceOperation.where(id: ids, kind: :issue, cfdi_invoice_id: policy_scope(CfdiInvoice).select(:id))
+                                     .where(id: requested)
+    confirmed = CfdiInvoiceEvent.where(kind: "issue_succeeded", cfdi_invoice_operation_id: operations.select(:id))
+                                .pluck(:cfdi_invoice_operation_id).to_set
+    response.headers["Cache-Control"] = "no-store"
+    render json: operations.map { |operation|
+      { id: operation.id.to_s, status: confirmed.include?(operation.id) && operation.status_succeeded? ? "confirmed" : operation.status }
+    }
+  end
+
   def cancelling
     authorize CfdiInvoice, :index?
     render partial: "cfdi_invoices/cancel_progress",
@@ -123,6 +138,7 @@ class CfdiInvoicesController < ApplicationController
     issuer = issuer.permit(*CfdiIssueOutbox::ISSUER_ENV.keys).to_h if issuer.is_a?(ActionController::Parameters)
     result = CfdiIssueOutbox.request(operation_id: operations.sole.id, actor: current_user,
                                     lock_version: params[:lock_version], issuer: issuer)
+    flash[:cfdi_issue_tracking] = operations.sole.id if result == :requested
     enqueue_pending_issue(@invoice)
     redirect_to @invoice, notice: t("flash.cfdi_invoices.#{result == :requested ? 'issue_requested' : 'issue_already_requested'}")
   rescue CfdiIssueOutbox::Error => error
@@ -136,6 +152,7 @@ class CfdiInvoicesController < ApplicationController
     issuer = issuer.permit(*CfdiIssueOutbox::ISSUER_ENV.keys).to_h if issuer.is_a?(ActionController::Parameters)
     CfdiIssueOutbox.retry_rejected(invoice_id: @invoice.id, actor: current_user,
                                    lock_version: params[:lock_version], issuer: issuer)
+    flash[:cfdi_issue_tracking] = @invoice.operations.where(kind: :issue).order(:attempt).last.id
     enqueue_pending_issue(@invoice)
     redirect_to @invoice, notice: t("flash.cfdi_invoices.issue_retry_requested")
   rescue CfdiIssueOutbox::Error => error

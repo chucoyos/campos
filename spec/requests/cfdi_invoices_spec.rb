@@ -66,6 +66,35 @@ RSpec.describe "Facturas", type: :request do
       expect(CfdiIssueOutbox.enqueue_now(operation.id)).to be_falsey
     end
 
+    it "consulta solo solicitudes propias y confirma únicamente emisiones verificadas" do
+      sign_in admin
+      operation = invoice.operations.sole
+      post request_issue_cfdi_invoice_path(invoice), params: { lock_version: invoice.lock_version, issuer: issuer }
+      get issue_notices_cfdi_invoices_path(format: :json), params: { ids: [ operation.id ] }
+      expect(response.parsed_body).to eq([ { "id" => operation.id.to_s, "status" => "pending" } ])
+      CfdiIssueLifecycle.claim(operation.id)
+      CfdiIssueLifecycle.mark_uncertain(operation.id)
+      get issue_notices_cfdi_invoices_path(format: :json), params: { ids: [ operation.id ] }
+      expect(response.parsed_body.sole["status"]).to eq("uncertain")
+      CfdiIssueLifecycle.confirm(operation.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+      get issue_notices_cfdi_invoices_path(format: :json), params: { ids: [ operation.id ] }
+      expect(response.parsed_body.sole["status"]).to eq("confirmed")
+      sign_out :user
+      sign_in create(:user, :admin)
+      get issue_notices_cfdi_invoices_path(format: :json), params: { ids: [ operation.id ] }
+      expect(response.parsed_body).to be_empty
+    end
+
+    it "conserva el seguimiento si la emisión se confirma antes de cargar el detalle" do
+      sign_in admin
+      operation = invoice.operations.sole
+      post request_issue_cfdi_invoice_path(invoice), params: { lock_version: invoice.lock_version, issuer: issuer }
+      CfdiIssueLifecycle.claim(operation.id)
+      CfdiIssueLifecycle.confirm(operation.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+      follow_redirect!
+      expect(response.body).to include("data-cfdi-issue-notice-operation-value=\"#{operation.id}\"")
+    end
+
     it "mantiene el botón desactivado y rechaza solicitudes directas cuando las banderas están apagadas" do
       allow(CfdiIssueOutbox).to receive(:enabled?).and_return(false)
       sign_in admin

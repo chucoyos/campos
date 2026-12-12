@@ -26,6 +26,20 @@ RSpec.describe "i18n", type: :request do
     expect(flash[:alert]).to match(/inválido|Email o contraseña/i)
   end
 
+  it "usa fondos sólidos y texto claro para avisos y alertas" do
+    sign_in create(:user, :admin)
+    post users_path, params: { user: { email: "a@example.com", role: "grua", password: "password123", password_confirmation: "password123" } }
+    follow_redirect!
+    notice = Nokogiri::HTML(response.body).at_css("#flash-messages [role=status]")
+    expect(notice["class"]).to include("bg-emerald-800", "text-white")
+
+    sign_out :user
+    post user_session_path, params: { user: { email: "x@example.com", password: "bad" } }
+    alert = Nokogiri::HTML(response.body).at_css("#flash-messages [role=status]")
+    expect(alert["class"]).to include("bg-red-800", "text-white")
+    expect(alert.at_css("button[aria-label='#{I18n.t("shared.flash.close")}']")).to be_present
+  end
+
   it "renders views without missing translations" do
     admin = create(:user, :admin)
     other = create(:user, :cliente)

@@ -55,6 +55,36 @@ RSpec.describe "Captura de proformas", type: :system do
     expect(page).to have_css("#cfdi_issue_progress .cfdi-logo-globe")
   end
 
+  it "muestra avisos verdes y alertas rojas con texto claro" do
+    colors_script = <<~JS
+      (() => {
+        const element = document.querySelector("#flash-messages [role=status]")
+        const canvas = document.createElement("canvas")
+        const context = canvas.getContext("2d")
+        context.fillStyle = getComputedStyle(element).backgroundColor
+        context.fillRect(0, 0, 1, 1)
+        return { background: [...context.getImageData(0, 0, 1, 1).data], color: getComputedStyle(element).color }
+      })()
+    JS
+    visit new_cfdi_invoice_path
+    select "Camión-piso", from: "service_editor"
+    click_button I18n.t("cfdi_invoices.ui.add_line")
+    expect(page).to have_css("#flash-messages [role=status]", text: I18n.t("cfdi_invoices.ui.line_added"))
+    notice = page.evaluate_script(colors_script)
+    expect(notice["background"][1]).to be > notice["background"][0]
+    expect(notice["background"][3]).to eq(255)
+    expect(notice["color"]).to eq("rgb(255, 255, 255)")
+
+    logout(:user)
+    login_as(create(:user, :cliente), scope: :user)
+    visit users_path
+    expect(page).to have_css("#flash-messages [role=status]")
+    alert = page.evaluate_script(colors_script)
+    expect(alert["background"][0]).to be > alert["background"][1]
+    expect(alert["background"][3]).to eq(255)
+    expect(alert["color"]).to eq("rgb(255, 255, 255)")
+  end
+
   it "actualiza cada documento sin recargar la factura, incluso sin señal del canal" do
     invoice = CfdiInvoice.create!(client: create(:client), created_by: @admin, subtotal: 0, tax_amount: 0, total: 0)
     issue = invoice.operations.create!(kind: :issue, attempt: 1, operation_key: SecureRandom.uuid)
@@ -325,5 +355,12 @@ RSpec.describe "Captura de proformas", type: :system do
     expect(page).to have_no_button(I18n.t("cfdi_invoices.ui.issue_button"))
     expect(invoice.reload.issuer_snapshot).to eq(issuer)
     expect(invoice.events.where(kind: "issue_requested").count).to eq(1)
+    expect(page).to have_no_css("#flash-messages", text: I18n.t("flash.cfdi_invoices.issue_confirmed"))
+    operation = invoice.operations.find_by!(kind: :issue)
+    CfdiIssueLifecycle.claim(operation.id)
+    CfdiIssueLifecycle.confirm(operation.id, response: { "esValido" => true, "uuid" => SecureRandom.uuid, "idComprobante" => 123 })
+    expect(page).to have_css("#flash-messages [role=status]", text: I18n.t("flash.cfdi_invoices.issue_confirmed"), wait: 12)
+    visit cfdi_invoice_path(invoice)
+    expect(page).to have_no_css("#flash-messages [role=status]", text: I18n.t("flash.cfdi_invoices.issue_confirmed"))
   end
 end

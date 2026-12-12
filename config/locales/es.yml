@@ -686,6 +686,7 @@ es:
       updated: "Proforma actualizada sin emitir."
       destroyed: "Proforma eliminada."
       issue_requested: "Solicitud de emisión registrada. Se procesará cuando el despachador esté activo; espera la confirmación del proveedor."
+      issue_confirmed: "El CFDI fue emitido y confirmado por el proveedor."
       issue_already_requested: "La emisión ya fue solicitada; no se registró otra solicitud."
       issue_retry_requested: "Reintento de emisión registrado. Se procesará cuando el despachador esté activo."
       cancel_requested: "Solicitud de cancelación registrada. Espera la confirmación del proveedor."

@@ -71,6 +71,7 @@ Rails.application.routes.draw do
   resources :service_catalog_items, only: %i[index show new create edit update]
   resources :cfdi_invoices, only: %i[index show new create edit update destroy] do
     get :issuing, on: :collection
+    get :issue_notices, on: :collection
     get :cancelling, on: :collection
     post :request_issue, on: :member
     post :retry_issue, on: :member
