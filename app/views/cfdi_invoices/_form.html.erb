@@ -26,6 +26,8 @@
     </div>
     <%= render "line_editor" %>
     <template data-cfdi-form-target="template"><%= render "line_item", line: {}, index: "NEW_RECORD" %></template>
+    <template data-cfdi-form-target="noticeTemplate"><%= render "shared/flash_message",
+        type: :notice, message: t("cfdi_invoices.ui.line_added") %></template>
     <div class="rounded-3xl bg-sky-50 p-5" aria-live="polite">
       <h2 class="mb-3 font-medium text-slate-900"><%= t("cfdi_invoices.ui.added_lines") %></h2>
       <p data-cfdi-form-target="empty" class="text-sm text-slate-600"><%= t("cfdi_invoices.ui.no_added_lines") %></p>

@@ -120,6 +120,31 @@ RSpec.describe "Captura de proformas", type: :system do
     expect(page).to have_content("$368.00")
   end
 
+  it "avisa al agregar cada concepto y desplaza la vista hasta el último" do
+    [ [ 390, 844 ], [ 1366, 768 ] ].each do |width, height|
+      page.driver.browser.manage.window.resize_to(width, height)
+      visit new_cfdi_invoice_path
+      click_button I18n.t("cfdi_invoices.ui.add_line")
+      expect(page).to have_no_css("#flash-messages [role=status]", text: I18n.t("cfdi_invoices.ui.line_added"))
+
+      2.times do |index|
+        select "Camión-piso", from: "service_editor"
+        fill_in "description_editor", with: "Concepto #{index + 1}"
+        click_button I18n.t("cfdi_invoices.ui.add_line")
+        expect(page).to have_css("#flash-messages [role=status]", text: I18n.t("cfdi_invoices.ui.line_added"), count: 1)
+        position = page.evaluate_script(<<~JS)
+          (() => {
+            const item = document.querySelectorAll('[data-cfdi-form-target="item"]')[#{index}].getBoundingClientRect()
+            return { top: item.top, bottom: item.bottom, height: window.innerHeight }
+          })()
+        JS
+        expect(position["top"]).to be >= 0
+        expect(position["bottom"]).to be <= position["height"]
+      end
+      expect(page).to have_css('[data-cfdi-form-target="item"]', count: 2)
+    end
+  end
+
   it "redondea el IVA por concepto y recalcula al quitar una línea" do
     visit new_cfdi_invoice_path
     select "Camión-piso", from: "service_editor"

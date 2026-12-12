@@ -33,6 +33,7 @@ es:
       filter_invalid_date: "La fecha del filtro no es válida."
       select: "Selecciona una opción"
       add_line: "Agregar concepto"
+      line_added: "Concepto agregado. Guarda la proforma para conservarlo."
       added_lines: "Conceptos agregados"
       no_added_lines: "Aún no hay conceptos agregados."
       edit_line: "Editar"

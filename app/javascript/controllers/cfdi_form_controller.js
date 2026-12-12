@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = [
     "editor", "service", "quantity", "price", "description",
-    "items", "item", "template", "empty", "totals", "unavailable", "subtotal", "tax", "total"
+    "items", "item", "template", "noticeTemplate", "empty", "totals", "unavailable", "subtotal", "tax", "total"
   ]
 
   connect() {
@@ -32,6 +32,12 @@ export default class extends Controller {
 
     this.resetEditor()
     this.calculate()
+    const messages = document.getElementById("flash-messages")
+    messages.querySelector("[data-cfdi-line-notice]")?.remove()
+    const notice = this.noticeTemplateTarget.content.firstElementChild.cloneNode(true)
+    notice.dataset.cfdiLineNotice = ""
+    messages.append(notice)
+    item.scrollIntoView({ block: "center", behavior: "auto" })
   }
 
   editLine(event) {
@@ -79,7 +85,7 @@ export default class extends Controller {
     this.quantityTarget.value = "1"
     this.priceTarget.value = ""
     this.descriptionTarget.value = ""
-    this.serviceTarget.focus()
+    this.serviceTarget.focus({ preventScroll: true })
   }
 
   itemOf(event) {
