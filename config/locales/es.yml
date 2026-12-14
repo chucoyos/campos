@@ -1700,6 +1700,10 @@ es:
       exit_scanned_at: "Escaneo de salida"
     pdf:
       title: "Pase de movimiento"
+      types:
+        ingreso: "Recepción de Contenedor"
+        salida: "Entrega de Contenedor"
+        traspaleo: "TRASPALEO"
       details: "Datos del movimiento"
       issued_at: "Emitido"
       expires_at: "Vence"

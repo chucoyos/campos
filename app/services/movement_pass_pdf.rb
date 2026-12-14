@@ -34,7 +34,7 @@ class MovementPassPdf
   def time(value) = I18n.l(value.in_time_zone, format: :long)
 
   def header(pdf)
-    draw_pdf_header(pdf, title: t(:title), subtitle: I18n.t("movement_passes.types.#{@pass.movement_type}").upcase)
+    draw_pdf_header(pdf, title: t(:title), subtitle: t("types.#{@pass.movement_type}"))
   end
 
   def summary(pdf)

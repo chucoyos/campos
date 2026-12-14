@@ -58,7 +58,20 @@ RSpec.describe "Pases de movimiento", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("application/pdf")
       expect(response.body).to start_with("%PDF")
-      expect(pdf_text(response.body)).to include("Datos del movimiento", "Vehículo", "Operador")
+      expect(pdf_text(response.body)).to include("Pase de movimiento", "Recepción de Contenedor", "Datos del movimiento", "Vehículo", "Operador")
+    end
+
+    it "distingue recepción y entrega en los PDF de resguardo y MBL, sin cambiar traspaleo" do
+      [
+        [ create(:movement_pass, :standalone), "Recepción de Contenedor" ],
+        [ create(:movement_pass, :standalone, movement_type: "salida"), "Entrega de Contenedor" ],
+        [ create(:movement_pass, container_assignment: create(:container_assignment, carrier: carrier, operation: "ingreso")), "Recepción de Contenedor" ],
+        [ create(:movement_pass, container_assignment: create(:container_assignment, carrier: carrier, operation: "salida")), "Entrega de Contenedor" ],
+        [ create(:movement_pass, :standalone, movement_type: "traspaleo"), "TRASPALEO" ]
+      ].each do |pass, subtitle|
+        pdf = MovementPassPdf.new(pass, gate_url: "https://example.test/gate/test").render
+        expect(pdf_text(pdf)).to include("Pase de movimiento", subtitle)
+      end
     end
 
     it "no descarga un PDF vencido" do
