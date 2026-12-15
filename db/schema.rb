@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_162000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_135309) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -546,7 +546,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_162000) do
     t.index ["movement_pass_id", "role"], name: "index_movement_pass_vehicles_on_movement_pass_id_and_role", unique: true
     t.index ["movement_pass_id"], name: "index_movement_pass_vehicles_on_movement_pass_id"
     t.check_constraint "role::text = ANY (ARRAY['principal'::character varying, 'destino'::character varying]::text[])", name: "movement_pass_vehicles_role_check"
-    t.check_constraint "unit_type::text = ANY (ARRAY['sencillo'::character varying, 'full'::character varying]::text[])", name: "movement_pass_vehicles_unit_type_check"
+    t.check_constraint "unit_type::text = ANY (ARRAY['sencillo'::character varying, 'full'::character varying, 'patona_plana_2_ejes'::character varying]::text[])", name: "movement_pass_vehicles_unit_type_check"
   end
 
   create_table "movement_passes", force: :cascade do |t|

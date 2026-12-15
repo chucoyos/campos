@@ -32,6 +32,23 @@ RSpec.describe "Pases de movimiento", type: :request do
     it "muestra el formulario con la empresa precargada" do
       get new_movement_pass_path(assignment_id: assignment.id)
       expect(response.body).to include(carrier.name, "movement_pass[vehicles_attributes][0][operator_name]")
+      doc = Nokogiri::HTML(response.body)
+      unit_types = doc.css('select[name*="[unit_type]"] option').reject { |option| option["value"].blank? }
+      expect(unit_types.map { |option| option["value"] }).to eq(%w[sencillo full patona_plana_2_ejes])
+      expect(unit_types.map(&:text)).to eq([ "Sencillo", "Full", "Patona o plana de 2 ejes" ])
+    end
+
+    it "emite pases con unidad patona o plana de 2 ejes" do
+      attributes = vehicle_params.deep_dup
+      attributes["0"][:unit_type] = "patona_plana_2_ejes"
+
+      post movement_passes_path, params: {
+        assignment_id: assignment.id,
+        movement_pass: { vehicles_attributes: attributes }
+      }
+
+      expect(response).to redirect_to(movement_pass_path(MovementPass.last))
+      expect(MovementPass.last.vehicle("principal").unit_type).to eq("patona_plana_2_ejes")
     end
 
     it "emite el pase con vehículo y muestra el QR" do

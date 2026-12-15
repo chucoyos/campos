@@ -1,7 +1,7 @@
 # Camión y operador que participan en un pase; el traspaleo lleva un segundo vehículo (destino).
 class MovementPassVehicle < ApplicationRecord
   ROLES = %w[principal destino].freeze
-  CONTAINER_UNIT_TYPES = %w[sencillo full].freeze
+  CONTAINER_UNIT_TYPES = %w[sencillo full patona_plana_2_ejes].freeze
   GENERAL_UNIT_TYPES = %w[caja_seca rabon torton camioneta_35_ton camioneta_1_ton plana].freeze
   UNIT_TYPES = CONTAINER_UNIT_TYPES
 

@@ -1622,6 +1622,7 @@ es:
     unit_types:
       sencillo: "Sencillo"
       full: "Full"
+      patona_plana_2_ejes: "Patona o plana de 2 ejes"
       caja_seca: "Caja seca"
       rabon: "Rabón"
       torton: "Torton"
