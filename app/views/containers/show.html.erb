@@ -30,6 +30,10 @@
         <dd class="font-medium text-slate-800"><%= t("containers.types.#{@container.container_type}") %></dd>
       </div>
       <div>
+        <dt class="text-slate-500"><%= Container.human_attribute_name(:category) %></dt>
+        <dd class="font-medium text-slate-800"><%= t("containers.categories.#{@container.category || 'not_assigned'}") %></dd>
+      </div>
+      <div>
         <dt class="text-slate-500"><%= Container.human_attribute_name(:master_bl) %></dt>
         <dd class="font-medium text-slate-800">
           <% if @container.master_bl && policy(@container.master_bl).show? %>

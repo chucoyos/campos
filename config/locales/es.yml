@@ -964,6 +964,7 @@ es:
       photos_empty: "Este movimiento no tiene fotografías."
       exit_photos_title: "Salida del camión"
     form:
+      category_prompt: "Selecciona una categoría"
       master_bl_prompt: "Sin MBL (solo resguardo)"
       for_master_bl: "Contenedor del MBL %{number}. Inicia como Activo y avanza con el flujo operativo."
       client_prompt: "Selecciona un cliente"
@@ -994,6 +995,11 @@ es:
       rz: "RZ"
       ot: "OT"
       tk: "TK"
+    categories:
+      imp: "Imp"
+      exp: "Exp"
+      not_applicable: "N/A"
+      not_assigned: "Sin categoría"
     statuses:
       activo: "Activo"
       lleno: "Lleno"
@@ -1070,6 +1076,7 @@ es:
       - "Número: 4 letras y 7 números, por ejemplo MSKU1234567. No puede repetirse."
       - "Tamaño: 20 o 40."
       - "Tipo: Estándar o HQ."
+      - "Categoría: Imp, Exp o N/A."
       - "Los contenedores se crean con estado Activo y quedan asociados al MBL desde donde se carga el archivo."
       - "Si alguna fila tiene errores no se carga ninguna."
     errors:
@@ -2287,6 +2294,7 @@ es:
         number: "Número"
         size: "Tamaño"
         container_type: "Tipo"
+        category: "Categoría"
         status: "Estado"
         client: "Cliente"
         master_bl: "MBL"

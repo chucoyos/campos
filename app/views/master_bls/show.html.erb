@@ -161,7 +161,7 @@
           <li class="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 p-3">
             <div class="min-w-0">
               <%= link_to container.number, container_path(container), class: "block truncate font-medium text-indigo-600 hover:underline" %>
-              <p class="text-xs text-slate-500"><%= t("containers.sizes.#{container.size}") %> · <%= t("containers.types.#{container.container_type}") %></p>
+              <p class="text-xs text-slate-500"><%= t("containers.sizes.#{container.size}") %> · <%= t("containers.types.#{container.container_type}") %> · <%= t("containers.categories.#{container.category || 'not_assigned'}") %></p>
             </div>
             <%= render "containers/status", container: container %>
           </li>
@@ -175,6 +175,7 @@
               <th class="p-3"><%= Container.human_attribute_name(:number) %></th>
               <th class="p-3"><%= Container.human_attribute_name(:size) %></th>
               <th class="p-3"><%= Container.human_attribute_name(:container_type) %></th>
+              <th class="p-3"><%= Container.human_attribute_name(:category) %></th>
               <th class="p-3"><%= Container.human_attribute_name(:status) %></th>
             </tr>
           </thead>
@@ -184,6 +185,7 @@
                 <td class="p-3 font-medium"><%= link_to container.number, container_path(container), class: "text-indigo-600 hover:underline" %></td>
                 <td class="p-3 text-slate-600"><%= t("containers.sizes.#{container.size}") %></td>
                 <td class="p-3 text-slate-600"><%= t("containers.types.#{container.container_type}") %></td>
+                <td class="p-3 text-slate-600"><%= t("containers.categories.#{container.category || 'not_assigned'}") %></td>
                 <td class="p-3"><%= render "containers/status", container: container %></td>
               </tr>
             <% end %>

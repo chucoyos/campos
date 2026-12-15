@@ -177,7 +177,7 @@ class ContainersController < ApplicationController
   end
 
   def container_params
-    permitted = %i[number size container_type]
+    permitted = %i[number size container_type category]
     permitted << :master_bl_id if action_name == "create" || current_user.admin?
     permitted << :status
     permitted << :client_id if action_name == "create" && !current_user.client_member?

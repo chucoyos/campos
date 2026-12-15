@@ -6,6 +6,7 @@ class ContainerImporter
   MAX_ROWS = 500
   MAX_FILE_SIZE = 2.megabytes
   TYPE_ALIASES = { "standard" => "standard", "estandar" => "standard", "hc" => "hq", "hq" => "hq" }.freeze
+  CATEGORY_ALIASES = { "imp" => "imp", "exp" => "exp", "n/a" => "not_applicable", "not_applicable" => "not_applicable" }.freeze
 
   Result = Struct.new(:created, :errors, keyword_init: true) do
     def success? = errors.empty?
@@ -40,7 +41,7 @@ class ContainerImporter
     return [] unless sheet.last_row
 
     (2..sheet.last_row).filter_map do |index|
-      values = sheet.row(index).first(3)
+      values = sheet.row(index).first(4)
       [ index, *values ] if values.any?(&:present?)
     end
   end
@@ -49,8 +50,9 @@ class ContainerImporter
     errors = []
 
     Container.transaction do
-      rows.each do |index, number, size, type|
-        container = @master_bl.containers.build(number: number.to_s, size: parse_size(size), container_type: parse_type(type))
+      rows.each do |index, number, size, type, category|
+        container = @master_bl.containers.build(number: number.to_s, size: parse_size(size), container_type: parse_type(type),
+                                                category: parse_category(category))
         next if container.save
 
         errors << I18n.t("container_import.errors.row", row: index, messages: container.errors.full_messages.to_sentence)
@@ -68,6 +70,11 @@ class ContainerImporter
   def parse_type(value)
     key = I18n.transliterate(value.to_s).strip.downcase
     TYPE_ALIASES.fetch(key, key.presence)
+  end
+
+  def parse_category(value)
+    key = I18n.transliterate(value.to_s).strip.downcase
+    CATEGORY_ALIASES.fetch(key, key.presence)
   end
 
   def failure(message)

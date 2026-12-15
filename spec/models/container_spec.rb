@@ -7,6 +7,32 @@ RSpec.describe Container, type: :model do
   it { is_expected.to validate_presence_of(:number) }
   it { is_expected.to validate_inclusion_of(:size).in_array([ 20, 40 ]) }
   it { is_expected.to define_enum_for(:container_type).with_values(standard: "standard", hq: "hq", fr: "fr", rz: "rz", ot: "ot", tk: "tk").backed_by_column_of_type(:string) }
+  it { is_expected.to define_enum_for(:category).with_values(imp: "imp", exp: "exp", not_applicable: "n/a").backed_by_column_of_type(:string) }
+
+  describe "category" do
+    it "is required for new containers" do
+      container = build(:container, category: nil)
+
+      expect(container).not_to be_valid
+      expect(container.errors[:category]).to be_present
+    end
+
+    it "allows existing legacy containers to remain without a category when updated for another field" do
+      container = create(:container)
+      Container.where(id: container.id).update_all(category: nil)
+      container.reload
+
+      expect(container.update(size: 40)).to be(true)
+      expect(container.reload.category).to be_nil
+    end
+
+    it "does not allow a category to be removed once assigned" do
+      container = create(:container, category: "exp")
+
+      expect(container.update(category: nil)).to be(false)
+      expect(container.errors[:category]).to be_present
+    end
+  end
 
   describe "number" do
     it "rechaza un número ya usado por un contenedor vigente, sin importar mayúsculas" do

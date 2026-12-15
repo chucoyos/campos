@@ -34,8 +34,8 @@ RSpec.describe "Containers", type: :request do
     end
 
     it "creates a record without MBL" do
-      expect { post containers_path, params: { container: { number: "msku1234567", size: 40, container_type: "hq", status: "vacio", client_id: client.id } } }.to change(Container, :count).by(1)
-      expect(Container.last).to have_attributes(number: "MSKU1234567", size: 40, container_type: "hq", status: "vacio", master_bl: nil, client_id: client.id)
+      expect { post containers_path, params: { container: { number: "msku1234567", size: 40, container_type: "hq", category: "exp", status: "vacio", client_id: client.id } } }.to change(Container, :count).by(1)
+      expect(Container.last).to have_attributes(number: "MSKU1234567", size: 40, container_type: "hq", category: "exp", status: "vacio", master_bl: nil, client_id: client.id)
       expect(flash[:notice]).to eq(I18n.t("flash.containers.create"))
       expect(response).to redirect_to(container_path(Container.last))
 
@@ -44,8 +44,8 @@ RSpec.describe "Containers", type: :request do
     end
 
     it "creates a record linked to an MBL as activo" do
-      post containers_path, params: { container: { number: "MSKU7654321", size: 20, container_type: "standard", status: "vacio", master_bl_id: master_bl.id } }
-      expect(Container.last).to have_attributes(master_bl: master_bl, status: "activo")
+      post containers_path, params: { container: { number: "MSKU7654321", size: 20, container_type: "standard", category: "imp", status: "vacio", master_bl_id: master_bl.id } }
+      expect(Container.last).to have_attributes(master_bl: master_bl, status: "activo", category: "imp")
       expect(response).to redirect_to(master_bl)
     end
 
@@ -61,12 +61,28 @@ RSpec.describe "Containers", type: :request do
       expect { post containers_path, params: { container: { number: "MSKU3333333", size: 20, container_type: "standard", status: "" } } }.not_to change(Container, :count)
     end
 
+    it "rejects creating a container without category" do
+      expect {
+        post containers_path, params: {
+          container: { number: "MSKU3333344", size: 20, container_type: "standard", status: "lleno", client_id: client.id }
+        }
+      }.not_to change(Container, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Categoría")
+    end
+
     it "offers only the standalone form on the generic new route" do
       get new_container_path
       expect(response.body).not_to include('name="container[master_bl_id]"')
       expect(response.body).to include(I18n.t("containers.new.standalone_title"))
       expect(response.body).to match(/<option selected="selected" value="40"/)
       expect(response.body).to include('name="container[client_id]"', 'name="container[status]"')
+      expect(response.body).to include('name="container[category]"', 'required="required"')
+      categories = Nokogiri::HTML(response.body).css('select[name="container[category]"] option').map { |option| option["value"] }.compact_blank
+      expect(categories).to eq(%w[imp exp not_applicable])
+      expect(response.body).to include("Imp", "Exp", "N/A")
+      field_names = Nokogiri::HTML(response.body).css("input[name^='container['], select[name^='container[']").map { |field| field["name"] }
+      expect(field_names.first(4)).to eq(%w[container[number] container[container_type] container[size] container[category]])
       types = Nokogiri::HTML(response.body).css('select[name="container[container_type]"] option').map { |option| option["value"] }
       expect(types).to eq(%w[standard hq fr rz ot tk])
       expect(response.body).to include("Estándar", "HC", "FR", "RZ", "OT", "TK")
@@ -75,7 +91,7 @@ RSpec.describe "Containers", type: :request do
     it "creates each supported container type" do
       %w[standard hq fr rz ot tk].each_with_index do |type, index|
         post containers_path, params: {
-          container: { number: "MSKU12345#{format('%02d', index)}", size: 20, container_type: type,
+          container: { number: "MSKU12345#{format('%02d', index)}", size: 20, container_type: type, category: "imp",
                        status: "vacio", client_id: client.id }
         }
         expect(response).to redirect_to(container_path(Container.order(:id).last))
@@ -88,6 +104,7 @@ RSpec.describe "Containers", type: :request do
       expect(response.body).to match(/<input[^>]*name="container\[master_bl_id\]"[^>]*type="hidden"|<input[^>]*type="hidden"[^>]*name="container\[master_bl_id\]"/)
       expect(response.body).to include(%(value="#{master_bl.id}"), master_bl.number)
       expect(response.body).not_to include('name="container[status]"', 'name="container[client_id]"')
+      expect(response.body).to include('name="container[category]"', 'required="required"')
     end
 
     it "rejects an invalid status without MBL" do
@@ -199,7 +216,7 @@ RSpec.describe "Contenedores como Seguridad", type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(container.master_bl.number)
 
-    post containers_path, params: { container: { number: "ABCD1234567", size: 20, container_type: "standard", status: "lleno", client_id: create(:client).id } }
+    post containers_path, params: { container: { number: "ABCD1234567", size: 20, container_type: "standard", category: "imp", status: "lleno", client_id: create(:client).id } }
     expect(Container.find_by(number: "ABCD1234567")).to be_present
 
     patch container_path(container), params: { container: { size: 40 } }

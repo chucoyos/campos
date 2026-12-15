@@ -2,7 +2,7 @@ require "tempfile"
 
 module XlsxHelper
   # Construye un .xlsx temporal con las filas dadas (sin encabezado).
-  def build_xlsx(rows, header: %w[Número Tamaño Tipo], filename: "contenedores.xlsx")
+  def build_xlsx(rows, header: %w[Número Tamaño Tipo Categoría], filename: "contenedores.xlsx")
     package = Axlsx::Package.new
     package.workbook.add_worksheet(name: "Contenedores") do |sheet|
       sheet.add_row header

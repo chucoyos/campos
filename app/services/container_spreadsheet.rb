@@ -12,10 +12,12 @@ class ContainerSpreadsheet
     header = workbook.styles.add_style(b: true, bg_color: "E0E7FF", border: { style: :thin, color: "CBD5E1" })
 
     workbook.add_worksheet(name: I18n.t("container_import.sheet")) do |sheet|
-      sheet.add_row [ Container.human_attribute_name(:number), Container.human_attribute_name(:size), Container.human_attribute_name(:container_type) ], style: header
-      sheet.column_widths 20, 12, 16
+      sheet.add_row [ Container.human_attribute_name(:number), Container.human_attribute_name(:size),
+                      Container.human_attribute_name(:container_type), Container.human_attribute_name(:category) ], style: header
+      sheet.column_widths 20, 12, 16, 16
       sheet.add_data_validation("B2:B#{ContainerImporter::MAX_ROWS + 1}", type: :list, formula1: "\"#{Container::SIZES.join(',')}\"", showErrorMessage: true)
       sheet.add_data_validation("C2:C#{ContainerImporter::MAX_ROWS + 1}", type: :list, formula1: "\"#{type_labels.join(',')}\"", showErrorMessage: true)
+      sheet.add_data_validation("D2:D#{ContainerImporter::MAX_ROWS + 1}", type: :list, formula1: "\"#{category_labels.join(',')}\"", showErrorMessage: true)
     end
 
     workbook.add_worksheet(name: I18n.t("container_import.instructions_sheet")) do |sheet|
@@ -30,5 +32,9 @@ class ContainerSpreadsheet
 
   def type_labels
     Container.container_types.keys.map { |type| I18n.t("containers.types.#{type}") }
+  end
+
+  def category_labels
+    Container.categories.keys.map { |category| I18n.t("containers.categories.#{category}") }
   end
 end

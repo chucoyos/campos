@@ -115,7 +115,7 @@ RSpec.describe "MasterBls", type: :request do
       expect(response.body).to include(%(value="#{record.id}"), record.number)
       expect(response.body).not_to include('name="container[status]"')
 
-      post containers_path, params: { container: { number: "MSKU1234567", size: 20, container_type: "standard", master_bl_id: record.id } }
+      post containers_path, params: { container: { number: "MSKU1234567", size: 20, container_type: "standard", category: "imp", master_bl_id: record.id } }
       expect(response).to redirect_to(master_bl_path(record))
       expect(record.containers.last).to be_activo
     end
@@ -127,14 +127,14 @@ RSpec.describe "MasterBls", type: :request do
     end
 
     it "imports containers from an Excel file" do
-      file = build_xlsx([ [ "MSKU1234567", 20, "Estándar" ], [ "TGHU7654321", 40, "HQ" ] ])
+      file = build_xlsx([ [ "MSKU1234567", 20, "Estándar", "Imp" ], [ "TGHU7654321", 40, "HQ", "Exp" ] ])
       expect { post import_master_bl_path(record), params: { file: file } }.to change { record.containers.count }.by(2)
       expect(response).to redirect_to(master_bl_path(record))
       expect(flash[:notice]).to eq(I18n.t("flash.master_bls.import", count: 2))
     end
 
     it "shows row errors and imports nothing when the file is invalid" do
-      file = build_xlsx([ [ "MSKU1234567", 20, "HQ" ], [ "MALO", 20, "HQ" ] ])
+      file = build_xlsx([ [ "MSKU1234567", 20, "HQ", "Imp" ], [ "MALO", 20, "HQ", "Exp" ] ])
       expect { post import_master_bl_path(record), params: { file: file } }.not_to change(Container, :count)
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include("Fila 3")
@@ -160,7 +160,7 @@ RSpec.describe "MasterBls", type: :request do
     it "cannot import or download the template" do
       get template_master_bl_path(record)
       expect(response).not_to have_http_status(:ok)
-      expect { post import_master_bl_path(record), params: { file: build_xlsx([ [ "MSKU1234567", 20, "HQ" ] ]) } }.not_to change(Container, :count)
+      expect { post import_master_bl_path(record), params: { file: build_xlsx([ [ "MSKU1234567", 20, "HQ", "Imp" ] ]) } }.not_to change(Container, :count)
     end
 
     it "cannot create" do

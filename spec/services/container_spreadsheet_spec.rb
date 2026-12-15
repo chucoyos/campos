@@ -6,6 +6,6 @@ RSpec.describe ContainerSpreadsheet do
     book = Roo::Excelx.new(file.path)
 
     expect(book.sheets).to eq([ "Contenedores", "Instrucciones" ])
-    expect(book.sheet("Contenedores").row(1)).to eq([ "Número", "Tamaño", "Tipo" ])
+    expect(book.sheet("Contenedores").row(1)).to eq([ "Número", "Tamaño", "Tipo", "Categoría" ])
   end
 end

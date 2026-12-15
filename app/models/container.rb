@@ -45,11 +45,18 @@ class Container < ApplicationRecord
     tk: "tk"
   }, validate: true
 
+  enum :category, {
+    imp: "imp",
+    exp: "exp",
+    not_applicable: "n/a"
+  }, validate: { allow_nil: true }
+
   normalizes :number, with: ->(number) { number.gsub(/[\s-]/, "").upcase }
 
   validates :number, presence: true, format: { with: NUMBER_FORMAT, allow_blank: true }
   validates :number, uniqueness: { conditions: -> { active }, message: :taken_active }, unless: :closed?
   validates :size, inclusion: { in: SIZES }
+  validates :category, presence: true, if: -> { new_record? || will_save_change_to_category? || category_in_database.present? }
   validates :status, inclusion: { in: STANDALONE_STATUSES }, unless: :with_master_bl?
   validates :client, presence: true, on: :create, unless: :with_master_bl?
   validate :master_bl_presence_unchanged, on: :update

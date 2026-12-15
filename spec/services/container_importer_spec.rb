@@ -8,23 +8,23 @@ RSpec.describe ContainerImporter do
   end
 
   it "creates containers as activo linked to the MBL" do
-    result = import([ [ "msku1234567", 20, "Estándar" ], [ "TGHU7654321", "40", "HC" ], [ "ABCD1234567", 20, "FR" ] ])
+    result = import([ [ "msku1234567", 20, "Estándar", "Imp" ], [ "TGHU7654321", "40", "HC", "Exp" ], [ "ABCD1234567", 20, "FR", "N/A" ] ])
 
     expect(result).to be_success
     expect(result.created).to eq(3)
-    expect(master_bl.containers.order(:number).map(&:attributes).map { |a| a.slice("number", "size", "container_type", "status") }).to eq([
-      { "number" => "ABCD1234567", "size" => 20, "container_type" => "fr", "status" => "activo" },
-      { "number" => "MSKU1234567", "size" => 20, "container_type" => "standard", "status" => "activo" },
-      { "number" => "TGHU7654321", "size" => 40, "container_type" => "hq", "status" => "activo" }
+    expect(master_bl.containers.order(:number).map(&:attributes).map { |a| a.slice("number", "size", "container_type", "category", "status") }).to eq([
+      { "number" => "ABCD1234567", "size" => 20, "container_type" => "fr", "category" => "not_applicable", "status" => "activo" },
+      { "number" => "MSKU1234567", "size" => 20, "container_type" => "standard", "category" => "imp", "status" => "activo" },
+      { "number" => "TGHU7654321", "size" => 40, "container_type" => "hq", "category" => "exp", "status" => "activo" }
     ])
   end
 
   it "skips blank rows" do
-    expect(import([ [ "MSKU1234567", 20, "HQ" ], [ nil, nil, nil ] ].reverse).created).to eq(1)
+    expect(import([ [ "MSKU1234567", 20, "HQ", "Imp" ], [ nil, nil, nil, nil ] ].reverse).created).to eq(1)
   end
 
   it "saves nothing and reports every invalid row" do
-    result = import([ [ "MSKU1234567", 20, "HQ" ], [ "BAD", 20, "HQ" ], [ "TGHU7654321", 30, "HQ" ], [ "ABCD1234567", 20, "otro" ] ])
+    result = import([ [ "MSKU1234567", 20, "HQ", "Imp" ], [ "BAD", 20, "HQ", "Exp" ], [ "TGHU7654321", 30, "HQ", "N/A" ], [ "ABCD1234567", 20, "otro", "Imp" ] ])
 
     expect(result).not_to be_success
     expect(result.errors.size).to eq(3)
@@ -32,9 +32,17 @@ RSpec.describe ContainerImporter do
     expect(Container.count).to eq(0)
   end
 
+  it "requires a valid category for every MBL container" do
+    result = import([ [ "MSKU1234567", 20, "HQ", "" ] ])
+
+    expect(result).not_to be_success
+    expect(result.errors.first).to include("Categoría")
+    expect(master_bl.containers.count).to eq(0)
+  end
+
   it "rejects duplicates inside the file and against existing containers" do
     create(:container, number: "MSKU1234567")
-    result = import([ [ "MSKU1234567", 20, "HQ" ], [ "TGHU7654321", 20, "HQ" ], [ "TGHU7654321", 20, "HQ" ] ])
+    result = import([ [ "MSKU1234567", 20, "HQ", "Imp" ], [ "TGHU7654321", 20, "HQ", "Exp" ], [ "TGHU7654321", 20, "HQ", "N/A" ] ])
 
     expect(result.errors.size).to eq(2)
     expect(Container.count).to eq(1)

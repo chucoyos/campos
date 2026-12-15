@@ -61,19 +61,19 @@ RSpec.describe "Acceso del cliente", type: :request do
   describe "contenedores" do
     it "crea contenedores en su MBL" do
       expect {
-        post containers_path, params: { container: { number: "MSKU1234567", size: 20, container_type: "standard", master_bl_id: own_bl.id } }
+        post containers_path, params: { container: { number: "MSKU1234567", size: 20, container_type: "standard", category: "imp", master_bl_id: own_bl.id } }
       }.to change { own_bl.containers.count }.by(1)
       expect(own_bl.containers.last.status).to eq("activo")
     end
 
     it "no crea contenedores en MBL ajeno" do
       expect {
-        post containers_path, params: { container: { number: "MSKU1234567", size: 20, container_type: "standard", master_bl_id: other_bl.id } }
+        post containers_path, params: { container: { number: "MSKU1234567", size: 20, container_type: "standard", category: "imp", master_bl_id: other_bl.id } }
       }.not_to change(Container, :count)
     end
 
     it "crea contenedores de resguardo a su nombre sin aceptar otro cliente" do
-      post containers_path, params: { container: { number: "MSKU7654321", size: 20, container_type: "standard", status: "lleno", client_id: other_bl.client_id } }
+      post containers_path, params: { container: { number: "MSKU7654321", size: 20, container_type: "standard", category: "imp", status: "lleno", client_id: other_bl.client_id } }
       expect(Container.find_by(number: "MSKU7654321").client_id).to eq(own_bl.client_id)
     end
 
