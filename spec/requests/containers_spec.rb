@@ -67,6 +67,20 @@ RSpec.describe "Containers", type: :request do
       expect(response.body).to include(I18n.t("containers.new.standalone_title"))
       expect(response.body).to match(/<option selected="selected" value="40"/)
       expect(response.body).to include('name="container[client_id]"', 'name="container[status]"')
+      types = Nokogiri::HTML(response.body).css('select[name="container[container_type]"] option').map { |option| option["value"] }
+      expect(types).to eq(%w[standard hq fr rz ot tk])
+      expect(response.body).to include("Estándar", "HC", "FR", "RZ", "OT", "TK")
+    end
+
+    it "creates each supported container type" do
+      %w[standard hq fr rz ot tk].each_with_index do |type, index|
+        post containers_path, params: {
+          container: { number: "MSKU12345#{format('%02d', index)}", size: 20, container_type: type,
+                       status: "vacio", client_id: client.id }
+        }
+        expect(response).to redirect_to(container_path(Container.order(:id).last))
+        expect(Container.order(:id).last.container_type).to eq(type)
+      end
     end
 
     it "creates containers of an MBL from its detail link with a fixed MBL and no status" do

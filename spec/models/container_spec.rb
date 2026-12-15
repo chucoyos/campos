@@ -6,7 +6,7 @@ RSpec.describe Container, type: :model do
   it { is_expected.to belong_to(:master_bl).optional }
   it { is_expected.to validate_presence_of(:number) }
   it { is_expected.to validate_inclusion_of(:size).in_array([ 20, 40 ]) }
-  it { is_expected.to define_enum_for(:container_type).with_values(standard: "standard", hq: "hq").backed_by_column_of_type(:string) }
+  it { is_expected.to define_enum_for(:container_type).with_values(standard: "standard", hq: "hq", fr: "fr", rz: "rz", ot: "ot", tk: "tk").backed_by_column_of_type(:string) }
 
   describe "number" do
     it "rechaza un número ya usado por un contenedor vigente, sin importar mayúsculas" do

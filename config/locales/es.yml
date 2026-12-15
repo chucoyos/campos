@@ -987,7 +987,11 @@ es:
       "40": "40 pies"
     types:
       standard: "Estándar"
-      hq: "HQ"
+      hq: "HC"
+      fr: "FR"
+      rz: "RZ"
+      ot: "OT"
+      tk: "TK"
     statuses:
       activo: "Activo"
       lleno: "Lleno"

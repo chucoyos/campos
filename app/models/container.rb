@@ -36,7 +36,14 @@ class Container < ApplicationRecord
   has_many_attached :deconsolidation_photos
   has_many_attached :empty_photos
 
-  enum :container_type, { standard: "standard", hq: "hq" }, validate: true
+  enum :container_type, {
+    standard: "standard",
+    hq: "hq",
+    fr: "fr",
+    rz: "rz",
+    ot: "ot",
+    tk: "tk"
+  }, validate: true
 
   normalizes :number, with: ->(number) { number.gsub(/[\s-]/, "").upcase }
 

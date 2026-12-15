@@ -8,11 +8,12 @@ RSpec.describe ContainerImporter do
   end
 
   it "creates containers as activo linked to the MBL" do
-    result = import([ [ "msku1234567", 20, "Estándar" ], [ "TGHU7654321", "40", "HQ" ] ])
+    result = import([ [ "msku1234567", 20, "Estándar" ], [ "TGHU7654321", "40", "HC" ], [ "ABCD1234567", 20, "FR" ] ])
 
     expect(result).to be_success
-    expect(result.created).to eq(2)
+    expect(result.created).to eq(3)
     expect(master_bl.containers.order(:number).map(&:attributes).map { |a| a.slice("number", "size", "container_type", "status") }).to eq([
+      { "number" => "ABCD1234567", "size" => 20, "container_type" => "fr", "status" => "activo" },
       { "number" => "MSKU1234567", "size" => 20, "container_type" => "standard", "status" => "activo" },
       { "number" => "TGHU7654321", "size" => 40, "container_type" => "hq", "status" => "activo" }
     ])
