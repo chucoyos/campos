@@ -21,6 +21,20 @@ RSpec.describe CargoDispatchReservationService do
     described_class.call(trip: trip, selections: [ { instruction_id: instruction.id, cargo_item_id: item.id, quantity: quantity } ])
   end
 
+  def weighted_item(weight_kg, origin: "general")
+    manifest = if origin == "mbl"
+      master_bl = create(:master_bl, client: client)
+      container = create(:container, :with_master_bl, master_bl: master_bl)
+      create(:cargo_manifest, client: client, container: container)
+    else
+      create(:cargo_manifest, :legacy_general, client: client)
+    end
+    item = create(:cargo_item, cargo_manifest: manifest, weight_kg: weight_kg)
+    manifest.confirm_by!(user)
+    item.store_at!(create(:warehouse_slot), "A", user)
+    item
+  end
+
   it "reserves part of an aggregate and rejects overbooking across trips" do
     reserve(trip, instruction, item, 6)
     other_trip = request.trips.create!(origin_type: "general", created_by: user)
@@ -96,6 +110,28 @@ RSpec.describe CargoDispatchReservationService do
 
     expect { reserve(trip, weight_instruction, item, 1) }
       .to raise_error(described_class::Error, I18n.t("cargo_dispatch.errors.invalid_item"))
+  end
+
+  it "allows the 500 kg tolerance and blocks projected weight above it across trips" do
+    weight_instruction = request.instructions.create!(criterion: "weight", weight_kg: 5_000)
+    reserve(trip, weight_instruction, weighted_item(5_000), 1)
+
+    tolerance_trip = request.trips.create!(origin_type: "general", created_by: user)
+    reserve(tolerance_trip, weight_instruction, weighted_item(500), 1)
+    expect(weight_instruction.allocations.where(status: "reserved").count).to eq(2)
+
+    excess_trip = request.trips.create!(origin_type: "general", created_by: user)
+    expect { reserve(excess_trip, weight_instruction, weighted_item("0.001"), 1) }
+      .to raise_error(described_class::Error, I18n.t("cargo_dispatch.errors.weight_limit_exceeded"))
+    expect(excess_trip.allocations).to be_empty
+  end
+
+  it "enforces the same projected weight limit on MBL trips" do
+    weight_instruction = request.instructions.create!(criterion: "weight", weight_kg: 1_000)
+    mbl_trip = request.trips.create!(origin_type: "mbl", created_by: user)
+
+    expect { reserve(mbl_trip, weight_instruction, weighted_item(1_500.001, origin: "mbl"), 1) }
+      .to raise_error(described_class::Error, I18n.t("cargo_dispatch.errors.weight_limit_exceeded"))
   end
 
   it "rolls back all reservations if any selection belongs to another client" do

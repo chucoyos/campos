@@ -36,6 +36,14 @@ class CargoDispatchReservationService
         .group(:cargo_dispatch_instruction_id).sum(:reserved_quantity)
       instruction_loaded = CargoDispatchAllocation.where(cargo_dispatch_instruction_id: instruction_ids, status: "confirmed")
         .group(:cargo_dispatch_instruction_id).sum(:loaded_quantity)
+      instruction_reserved_weight = CargoDispatchAllocation.joins(:cargo_item)
+        .where(cargo_dispatch_instruction_id: instruction_ids, status: "reserved")
+        .group(:cargo_dispatch_instruction_id)
+        .sum("cargo_items.weight_kg * cargo_dispatch_allocations.reserved_quantity")
+      instruction_loaded_weight = CargoDispatchAllocation.joins(:cargo_item)
+        .where(cargo_dispatch_instruction_id: instruction_ids, status: "confirmed")
+        .group(:cargo_dispatch_instruction_id)
+        .sum("cargo_items.weight_kg * cargo_dispatch_allocations.loaded_quantity")
 
       @selections.each do |selection|
         item = items.fetch(selection.fetch(:cargo_item_id).to_i)
@@ -49,10 +57,19 @@ class CargoDispatchReservationService
             quantity + instruction_reserved.fetch(instruction.id, 0) + instruction_loaded.fetch(instruction.id, 0) > instruction.quantity
           raise Error, I18n.t("cargo_dispatch.errors.request_exceeded")
         end
+        if instruction.criterion == "weight"
+          projected_weight = instruction_reserved_weight.fetch(instruction.id, 0) +
+            instruction_loaded_weight.fetch(instruction.id, 0) + item.weight_kg * quantity
+          weight_limit = instruction.weight_kg + CargoDispatchInstruction::WEIGHT_OVERAGE_TOLERANCE_KG
+          raise Error, I18n.t("cargo_dispatch.errors.weight_limit_exceeded") if projected_weight > weight_limit
+        end
 
         trip.allocations.create!(cargo_dispatch_instruction: instruction, cargo_item: item, reserved_quantity: quantity)
         reserved[item.id] = reserved.fetch(item.id, 0) + quantity
         instruction_reserved[instruction.id] = instruction_reserved.fetch(instruction.id, 0) + quantity
+        if instruction.criterion == "weight"
+          instruction_reserved_weight[instruction.id] = instruction_reserved_weight.fetch(instruction.id, 0) + item.weight_kg * quantity
+        end
       end
     end
   end

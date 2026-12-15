@@ -23,6 +23,12 @@ class CargoDispatchOperationService
       trip = CargoDispatchTrip.lock.find(trip.id)
       raise Error, I18n.t("cargo_dispatch.errors.not_in_yard") unless trip.in_yard?
 
+      weight_instruction_ids = trip.allocations.where(status: "reserved")
+        .joins(:cargo_dispatch_instruction)
+        .where(cargo_dispatch_instructions: { criterion: "weight" })
+        .distinct.pluck(:cargo_dispatch_instruction_id)
+      weight_instructions = trip.cargo_dispatch_request.instructions.where(id: weight_instruction_ids)
+        .order(:id).lock.index_by(&:id)
       allocations = trip.allocations.where(status: "reserved").order(:id).lock.to_a
       raise Error, I18n.t("cargo_dispatch.errors.empty_selection") if allocations.empty?
       raise Error, I18n.t("cargo_dispatch.errors.reason_required") if allocations.sum(&:reported_quantity).zero? && reason.blank?
@@ -31,6 +37,24 @@ class CargoDispatchOperationService
       items = CargoItem.where(id: item_ids).order(:id).lock.index_by(&:id)
       prior = CargoDispatchAllocation.where(cargo_item_id: item_ids, status: "confirmed").group(:cargo_item_id).sum(:loaded_quantity)
       reported = allocations.group_by(&:cargo_item_id).transform_values { |rows| rows.sum(&:reported_quantity) }
+      confirmed_weight = CargoDispatchAllocation.joins(:cargo_item)
+        .where(cargo_dispatch_instruction_id: weight_instructions.keys, status: "confirmed")
+        .group(:cargo_dispatch_instruction_id)
+        .sum("cargo_items.weight_kg * cargo_dispatch_allocations.loaded_quantity")
+      reported_weight = allocations.each_with_object(Hash.new(0)) do |allocation, totals|
+        next unless weight_instructions.key?(allocation.cargo_dispatch_instruction_id)
+
+        item = items.fetch(allocation.cargo_item_id)
+        raise Error, I18n.t("cargo_dispatch.errors.invalid_item") unless item.weight_kg
+
+        totals[allocation.cargo_dispatch_instruction_id] += item.weight_kg * allocation.reported_quantity
+      end
+      weight_instructions.each do |instruction_id, instruction|
+        weight_limit = instruction.weight_kg + CargoDispatchInstruction::WEIGHT_OVERAGE_TOLERANCE_KG
+        if confirmed_weight.fetch(instruction_id, 0) + reported_weight.fetch(instruction_id, 0) > weight_limit
+          raise Error, I18n.t("cargo_dispatch.errors.weight_limit_exceeded")
+        end
+      end
 
       items.each_value do |item|
         unless item.stored? && item.cargo_manifest.confirmed? && prior.fetch(item.id, 0) + reported.fetch(item.id) <= item.quantity

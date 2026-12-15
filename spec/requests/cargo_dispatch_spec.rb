@@ -203,6 +203,39 @@ RSpec.describe "Despacho de mercancía", type: :request do
     expect(Nokogiri::HTML(response.body).css("details[data-mbl-id]").map { |group| group["data-mbl-id"].to_i }).not_to include(mbls[2].id)
   end
 
+  it "warns about a weight reservation over target before preparing the trip" do
+    request_record = CargoDispatchRequest.create!(client: client, requested_by: client_user, destination: "Destino")
+    instruction = request_record.instructions.create!(criterion: "weight", weight_kg: 5_000)
+    trip = request_record.trips.create!(origin_type: "general", created_by: admin)
+    items = [ 5_000, 500 ].map do |weight_kg|
+      manifest = create(:cargo_manifest, :legacy_general, client: client)
+      item = create(:cargo_item, cargo_manifest: manifest, weight_kg: weight_kg)
+      manifest.confirm_by!(admin)
+      item.store_at!(create(:warehouse_slot), "A", admin)
+      item
+    end
+    sign_in admin
+
+    post reserve_cargo_dispatch_trip_path(trip), params: {
+      instruction_id: instruction.id, cargo_item_id: items.first.id, quantity: 1
+    }
+    expect(response).to redirect_to(cargo_dispatch_trip_path(trip))
+    get cargo_dispatch_trip_path(trip)
+    expect(Nokogiri::HTML(response.body).at_css('p[role="status"]')).to be_nil
+
+    post reserve_cargo_dispatch_trip_path(trip), params: {
+      instruction_id: instruction.id, cargo_item_id: items.last.id, quantity: 1
+    }
+    expect(response).to redirect_to(cargo_dispatch_trip_path(trip))
+    expect(trip.reload).to be_pending
+
+    get cargo_dispatch_trip_path(trip)
+
+    warning = Nokogiri::HTML(response.body).at_css('p[role="status"]')
+    expect(warning.text).to include("El peso proyectado", "supera el objetivo", "antes de preparar y cargar el viaje")
+    expect(response.body).to include("Peso objetivo", "reservado o despachado")
+  end
+
   it "reports an empty MBL selection without reserving unrelated or unconfirmed merchandise" do
     dispatch_request = CargoDispatchRequest.create!(client: client, requested_by: client_user, destination: "Destino")
     instruction = dispatch_request.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 2)

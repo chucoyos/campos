@@ -567,6 +567,7 @@ es:
       quantity: "Cantidad"
       weight: "Peso objetivo (kg)"
       weight_progress: "Peso objetivo: %{target} kg; reservado o despachado: %{allocated} kg; diferencia: %{difference} kg."
+      weight_over_target_warning: "El peso proyectado (%{allocated} kg) supera el objetivo de %{target} kg. El margen máximo permitido es de %{tolerance} kg; revisa las partidas antes de preparar y cargar el viaje."
       instruction_hint: "La cantidad es el total solicitado para ese embalaje; el peso es un objetivo total. Los contenedores seleccionados son solo sugerencias."
       packaging_quantities:
         rollo:
@@ -651,6 +652,7 @@ es:
       invalid_instruction: "La instrucción no pertenece a esta solicitud."
       insufficient_stock: "La cantidad solicitada supera la mercancía disponible."
       request_exceeded: "La cantidad reservada supera la cantidad solicitada."
+      weight_limit_exceeded: "No se puede continuar: el peso acumulado supera el límite permitido para esta instrucción (objetivo + 500 kg)."
       duplicate_selection: "La mercancía está repetida en la misma instrucción."
       not_in_yard: "El viaje no está disponible para cargar."
       invalid_report: "La cantidad reportada supera la reserva o no es válida."

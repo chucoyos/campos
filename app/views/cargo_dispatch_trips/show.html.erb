@@ -19,7 +19,13 @@
   <% if @weight_instructions %>
     <% @weight_instructions.each do |instruction| %>
       <% allocated = @weight_totals.fetch(instruction.id, 0) %>
+      <% weight_limit = instruction.weight_kg + CargoDispatchInstruction::WEIGHT_OVERAGE_TOLERANCE_KG %>
       <p class="rounded-2xl bg-slate-50 p-3 text-sm text-slate-700"><%= t("cargo_dispatch.ui.weight_progress", target: number_with_precision(instruction.weight_kg, precision: 3), allocated: number_with_precision(allocated, precision: 3), difference: number_with_precision(allocated - instruction.weight_kg, precision: 3)) %></p>
+      <% if allocated > weight_limit %>
+        <p role="alert" class="rounded-2xl bg-red-100 p-3 text-sm font-medium text-red-900"><%= t("cargo_dispatch.errors.weight_limit_exceeded") %></p>
+      <% elsif allocated > instruction.weight_kg %>
+        <p role="status" class="rounded-2xl bg-amber-100 p-3 text-sm font-medium text-amber-950"><%= t("cargo_dispatch.ui.weight_over_target_warning", target: number_with_precision(instruction.weight_kg, precision: 3), allocated: number_with_precision(allocated, precision: 3), tolerance: number_with_precision(CargoDispatchInstruction::WEIGHT_OVERAGE_TOLERANCE_KG, precision: 3)) %></p>
+      <% end %>
     <% end %>
   <% end %>
   <% if @instructions.present? %>

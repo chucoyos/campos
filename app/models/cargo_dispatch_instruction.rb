@@ -1,5 +1,6 @@
 class CargoDispatchInstruction < ApplicationRecord
   CRITERIA = %w[all half quantity weight].freeze
+  WEIGHT_OVERAGE_TOLERANCE_KG = 500
 
   belongs_to :cargo_dispatch_request, inverse_of: :instructions
   belongs_to :container, optional: true

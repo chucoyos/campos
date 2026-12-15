@@ -25,6 +25,14 @@ RSpec.describe CargoDispatchOperationService do
     trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca")
   end
 
+  def weighted_item(weight_kg)
+    manifest = create(:cargo_manifest, :legacy_general, client: client)
+    item = create(:cargo_item, cargo_manifest: manifest, weight_kg: weight_kg)
+    manifest.confirm_by!(admin)
+    item.store_at!(create(:warehouse_slot), "A", admin)
+    item
+  end
+
   it "requires confirmation before exit and preserves the remaining quantity on partial loading" do
     described_class.enter!(pass: pass, user: admin)
     expect { described_class.exit!(pass: pass, user: admin) }
@@ -58,6 +66,42 @@ RSpec.describe CargoDispatchOperationService do
       .to raise_error(described_class::Error, I18n.t("cargo_dispatch.errors.reason_required"))
     described_class.confirm!(trip: trip, user: admin, reason: "Camión sin carga")
     expect(allocation.reload.status).to eq("released")
+    expect(item.reload).to be_stored
+  end
+
+  it "allows confirming actual weight exactly at the objective plus 500 kg" do
+    weight_instruction = request.instructions.create!(criterion: "weight", weight_kg: 5_000)
+    item = weighted_item(5_500)
+    CargoDispatchReservationService.call(trip: trip, selections: [
+      { instruction_id: weight_instruction.id, cargo_item_id: item.id, quantity: 1 }
+    ])
+    trip.update!(status: "in_yard")
+    allocation = trip.allocations.sole
+    described_class.report!(trip: trip, allocation: allocation, quantity: 1, user: operator)
+
+    described_class.confirm!(trip: trip, user: admin)
+
+    expect(allocation.reload).to have_attributes(status: "confirmed", loaded_quantity: 1)
+  end
+
+  it "blocks confirming reported weight above the tolerance without changing allocations" do
+    weight_instruction = request.instructions.create!(criterion: "weight", weight_kg: 5_000)
+    item = weighted_item(5_500.001)
+    trip.update!(status: "in_yard")
+    allocation = trip.allocations.create!(
+      cargo_dispatch_instruction: weight_instruction,
+      cargo_item: item,
+      reserved_quantity: 1,
+      reported_quantity: 1,
+      reported_by: operator,
+      reported_at: Time.current
+    )
+
+    expect { described_class.confirm!(trip: trip, user: admin) }
+      .to raise_error(described_class::Error, I18n.t("cargo_dispatch.errors.weight_limit_exceeded"))
+
+    expect(allocation.reload).to be_reserved
+    expect(trip.reload).to be_in_yard
     expect(item.reload).to be_stored
   end
 
