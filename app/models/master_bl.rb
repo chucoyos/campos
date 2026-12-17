@@ -48,9 +48,11 @@ class MasterBl < ApplicationRecord
     !containers.where.not(status: "activo").exists?
   end
 
-  def self.registration_date_sql
-    zone = connection.quote(Time.zone.tzinfo.name)
-    "COALESCE(master_bls.initial_registered_on, (master_bls.created_at AT TIME ZONE 'UTC' AT TIME ZONE #{zone})::date)"
+  def self.registration_date_expression
+    utc_time = Arel::Nodes::InfixOperation.new("AT TIME ZONE", arel_table[:created_at], Arel::Nodes.build_quoted("UTC"))
+    local_time = Arel::Nodes::InfixOperation.new("AT TIME ZONE", utc_time, Arel::Nodes.build_quoted(Time.zone.tzinfo.name))
+    local_date = Arel::Nodes::NamedFunction.new("DATE", [ local_time ])
+    Arel::Nodes::NamedFunction.new("COALESCE", [ arel_table[:initial_registered_on], local_date ])
   end
 
   def registration_date = initial_registered_on || created_at.in_time_zone.to_date

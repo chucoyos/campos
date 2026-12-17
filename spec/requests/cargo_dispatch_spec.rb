@@ -374,6 +374,27 @@ RSpec.describe "Despacho de mercancía", type: :request do
     end
   end
 
+  it "orders the customer's available MBL inventory by historical registration date" do
+    records = [
+      create(:master_bl, client: client, number: "ACTUAL"),
+      create(:master_bl, client: client, number: "HISTORICO", initial_registered_on: Date.new(2020, 1, 2))
+    ]
+    records.each do |master_bl|
+      container = create(:container, :with_master_bl, master_bl: master_bl)
+      manifest = create(:cargo_manifest, client: client, container: container)
+      line = create(:cargo_item, cargo_manifest: manifest)
+      manifest.confirm_by!(admin)
+      line.store_at!(create(:warehouse_slot), "A", admin)
+    end
+    sign_in client_user
+
+    get new_cargo_dispatch_request_path
+    availability = Nokogiri::HTML(response.body).css("section").find do |section|
+      section.at_css("h2")&.text&.include?(I18n.t("cargo_dispatch.ui.availability_title"))
+    end
+    expect(availability.text.index("HISTORICO")).to be < availability.text.index("ACTUAL")
+  end
+
   it "completes a partial general-cargo pickup with the customer's transport" do
     item
     sign_in client_user

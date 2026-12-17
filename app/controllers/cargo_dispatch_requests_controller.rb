@@ -128,6 +128,7 @@ class CargoDispatchRequestsController < ApplicationController
         "cargo_packagings.name AS packaging_name, SUM(#{available})::bigint AS available_units, " \
         "SUM((#{available}) * cargo_items.weight_kg) AS known_weight, " \
         "SUM(CASE WHEN cargo_items.weight_kg IS NULL THEN #{available} ELSE 0 END)::bigint AS unknown_weight_units")
-      .order(Arel.sql("#{MasterBl.registration_date_sql} ASC, master_bls.created_at ASC, containers.number, cargo_packagings.name"))
+      .order(MasterBl.registration_date_expression.asc, MasterBl.arel_table[:created_at].asc,
+        Container.arel_table[:number].asc, CargoPackaging.arel_table[:name].asc)
   end
 end

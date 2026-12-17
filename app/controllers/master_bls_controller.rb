@@ -7,9 +7,9 @@ class MasterBlsController < ApplicationController
     authorize MasterBl
     scope = apply_filters(policy_scope(MasterBl).with_dispatch_inventory.includes(:client))
     scope = if params[:sort] == "available"
-      scope.order(Arel.sql("COALESCE(dispatch_inventory.available_units, 0) ASC"), Arel.sql(MasterBl.registration_date_sql), :created_at, :id)
+      scope.order(Arel.sql("COALESCE(dispatch_inventory.available_units, 0) ASC"), MasterBl.registration_date_expression.asc, :created_at, :id)
     else
-      scope.order(Arel.sql(MasterBl.registration_date_sql), :created_at, :id)
+      scope.order(MasterBl.registration_date_expression.asc, :created_at, :id)
     end
     @pagy, @master_bls = paginate(scope)
   end
@@ -128,8 +128,8 @@ class MasterBlsController < ApplicationController
 
   def date_filter(scope, value, direction)
     date = Date.iso8601(value)
-    operator = direction == :from ? ">=" : "<="
-    scope.where("#{MasterBl.registration_date_sql} #{operator} ?", date)
+    registration_date = MasterBl.registration_date_expression
+    scope.where(direction == :from ? registration_date.gteq(date) : registration_date.lteq(date))
   rescue Date::Error
     flash.now[:alert] = t("master_bls.inventory.invalid_date")
     scope.none

@@ -1,15 +1,47 @@
 <% if current_user.admin? %>
-  <div class="mb-5 flex flex-wrap items-end gap-3 rounded-2xl bg-slate-50 p-4">
-    <%= link_to export_catalog_transfer_path(catalog: catalog), class: "inline-flex min-h-12 items-center gap-2 rounded-full px-4 font-medium text-sky-800 transition-all duration-200 ease-out hover:bg-sky-100 active:scale-95" do %>
-      <%= material_icon "download" %> <%= t("catalog_transfer.export") %>
-    <% end %>
-    <%= form_with url: import_catalog_transfer_path(catalog: catalog), multipart: true, class: "flex flex-wrap items-end gap-3" do |f| %>
-      <div>
-        <%= f.label :file, t("catalog_transfer.file"), class: "block text-sm font-medium text-slate-700" %>
-        <%= f.file_field :file, accept: ".xlsx", required: true, class: "min-h-12 max-w-full cursor-pointer py-2 text-sm" %>
+  <details class="group mb-6 rounded-3xl border border-sky-100 bg-slate-50 p-4 shadow-sm sm:p-6" aria-labelledby="catalog-transfer-title">
+    <summary class="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-2xl transition-colors duration-200 hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 [&::-webkit-details-marker]:hidden">
+      <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-800">
+        <%= material_icon "swap_horiz" %>
+      </span>
+      <div class="min-w-0">
+        <h2 id="catalog-transfer-title" class="text-lg font-semibold text-slate-900"><%= t("catalog_transfer.title") %></h2>
+        <p class="mt-1 text-sm text-slate-600"><%= t("catalog_transfer.description") %></p>
       </div>
-      <%= f.button t("catalog_transfer.import"), class: "min-h-12 cursor-pointer rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" %>
-    <% end %>
-    <p class="w-full text-sm text-slate-600"><%= t("catalog_transfer.hint") %></p>
-  </div>
+      <%= material_icon "expand_more", classes: "ml-auto shrink-0 text-sky-800 transition-transform duration-200 ease-out group-open:rotate-180" %>
+    </summary>
+
+    <div class="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div class="flex flex-col items-start gap-3 rounded-2xl bg-white p-4">
+        <div>
+          <h3 class="font-semibold text-slate-900"><%= t("catalog_transfer.export") %></h3>
+          <p class="mt-1 text-sm text-slate-600"><%= t("catalog_transfer.export_description") %></p>
+        </div>
+        <%= link_to export_catalog_transfer_path(catalog: catalog), class: "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-sky-700 px-5 text-sm font-medium text-sky-800 transition-all duration-200 ease-out hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 active:scale-95 sm:w-auto" do %>
+          <%= material_icon "download" %> <%= t("catalog_transfer.export") %>
+        <% end %>
+      </div>
+
+      <%= form_with url: import_catalog_transfer_path(catalog: catalog), multipart: true, class: "rounded-2xl bg-white p-4" do |f| %>
+        <h3 class="font-semibold text-slate-900"><%= t("catalog_transfer.import") %></h3>
+        <p class="mt-1 text-sm text-slate-600"><%= t("catalog_transfer.import_description") %></p>
+        <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div class="min-w-0 flex-1">
+            <%= f.label :file, t("catalog_transfer.file"), class: "mb-1 block text-sm font-medium text-slate-700" %>
+            <%= f.file_field :file, accept: ".xlsx", required: true, aria: { describedby: "catalog-transfer-limits" },
+                  class: "min-h-12 w-full min-w-0 cursor-pointer rounded-lg border border-slate-300 bg-slate-50 text-sm text-slate-700 file:mr-3 file:min-h-12 file:cursor-pointer file:border-0 file:bg-sky-100 file:px-4 file:font-medium file:text-sky-900 hover:file:bg-sky-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700" %>
+          </div>
+          <%= f.button class: "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-sky-800 px-5 text-sm font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 active:scale-95" do %>
+            <%= material_icon "upload_file" %> <%= t("catalog_transfer.import") %>
+          <% end %>
+        </div>
+        <p id="catalog-transfer-limits" class="mt-2 text-xs text-slate-500"><%= t("catalog_transfer.file_limits") %></p>
+      <% end %>
+    </div>
+
+    <div class="mt-3 flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-950">
+      <%= material_icon "info", classes: "!text-xl shrink-0" %>
+      <p><%= t("catalog_transfer.hint") %></p>
+    </div>
+  </details>
 <% end %>
