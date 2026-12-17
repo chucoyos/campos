@@ -74,7 +74,10 @@ RSpec.describe "MasterBls", type: :request do
     it "creates a record linked to a client" do
       expect { post master_bls_path, params: { master_bl: { number: "cosu999", client_id: client.id } } }.to change(MasterBl, :count).by(1)
       expect(MasterBl.last).to have_attributes(number: "COSU999", client: client)
+      expect(response).to redirect_to(master_bl_path(MasterBl.last))
       expect(flash[:notice]).to eq(I18n.t("flash.master_bls.create"))
+      follow_redirect!
+      expect(response.body).to include(new_container_path(container: { master_bl_id: MasterBl.last.id }).gsub("&", "&amp;"))
     end
 
     it "rejects a duplicate number" do

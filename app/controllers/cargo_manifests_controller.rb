@@ -1,7 +1,7 @@
 class CargoManifestsController < ApplicationController
   include CargoManifestData
 
-  before_action :set_cargo_manifest, only: %i[show edit update destroy template import confirm reopen]
+  before_action :set_cargo_manifest, only: %i[show edit update destroy template import confirm reopen start_initial_inventory]
 
   def index
     authorize CargoManifest
@@ -64,12 +64,29 @@ class CargoManifestsController < ApplicationController
 
   def confirm
     authorize @cargo_manifest, :confirm?
-    @cargo_manifest.confirm_by!(current_user)
+    @cargo_manifest.with_lock do
+      authorize @cargo_manifest, :confirm?
+      if @cargo_manifest.initial_inventory?
+        InitialCargoCapture.new(manifest: @cargo_manifest, user: current_user).complete!
+      else
+        @cargo_manifest.confirm_by!(current_user)
+      end
+    end
     redirect_back_or_to @cargo_manifest, notice: t("flash.cargo_manifests.confirm")
   rescue AASM::InvalidTransition
     @cargo_manifest.errors.add(:base, :cannot_confirm)
     load_show_data
     render :show, status: :unprocessable_content
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to @cargo_manifest, alert: error.record.errors.full_messages.to_sentence
+  end
+
+  def start_initial_inventory
+    authorize @cargo_manifest, :start_initial_inventory?
+    InitialCargoCapture.new(manifest: @cargo_manifest, user: current_user).start!
+    redirect_to @cargo_manifest, notice: t("initial_inventory.cargo_started")
+  rescue ActiveRecord::RecordInvalid => error
+    redirect_to @cargo_manifest, alert: error.record.errors.full_messages.to_sentence
   end
 
   def reopen
@@ -86,8 +103,11 @@ class CargoManifestsController < ApplicationController
   end
 
   def import
-    authorize @cargo_manifest, :update?
-    result = CargoItemImporter.new(@cargo_manifest, params[:file]).call
+    authorize @cargo_manifest, :import?
+    result = @cargo_manifest.with_lock do
+      authorize @cargo_manifest, :import?
+      CargoItemImporter.new(@cargo_manifest, params[:file]).call
+    end
     if result.success?
       redirect_back_or_to @cargo_manifest, notice: t("flash.cargo_manifests.import", count: result.created)
     else

@@ -33,6 +33,18 @@ RSpec.describe CargoItemImporter do
     expect(manifest.cargo_items.reload).to be_empty
   end
 
+  it "rolls back invalid imports even when the manifest is already locked" do
+    result = manifest.with_lock do
+      import_rows([
+        [ roll.code, "Rollo acero", 1, 840, nil, "No" ],
+        [ box.code, "Repuestos", 10, 100, nil, "No" ]
+      ])
+    end
+
+    expect(result).not_to be_success
+    expect(manifest.cargo_items.reload).to be_empty
+  end
+
   it "rejects nonnumeric optional weights instead of silently dropping them" do
     result = import_rows([
       [ box.code, "Repuestos", 10, "peso inválido", nil, "No" ]

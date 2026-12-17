@@ -1,5 +1,7 @@
 Rails.application.routes.draw do
   devise_for :users
+  get "catalog_transfers/:catalog/export", to: "catalog_transfers#export", as: :export_catalog_transfer
+  post "catalog_transfers/:catalog/import", to: "catalog_transfers#import", as: :import_catalog_transfer
   resources :users
   resources :clients do
     resource :fiscal_profile, controller: "client_fiscal_profiles", only: %i[new create edit update]
@@ -38,6 +40,7 @@ Rails.application.routes.draw do
       post :import
       patch :confirm
       patch :reopen
+      patch :start_initial_inventory
       get "stage_photos/:section", to: "cargo_manifest_photos#index", as: :stage_photos
       post "stage_photos/:section", to: "cargo_manifest_photos#create"
       delete "stage_photos/:section", to: "cargo_manifest_photos#destroy_all"

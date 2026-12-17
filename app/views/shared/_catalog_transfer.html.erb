@@ -1,0 +1,15 @@
+<% if current_user.admin? %>
+  <div class="mb-5 flex flex-wrap items-end gap-3 rounded-2xl bg-slate-50 p-4">
+    <%= link_to export_catalog_transfer_path(catalog: catalog), class: "inline-flex min-h-12 items-center gap-2 rounded-full px-4 font-medium text-sky-800 transition-all duration-200 ease-out hover:bg-sky-100 active:scale-95" do %>
+      <%= material_icon "download" %> <%= t("catalog_transfer.export") %>
+    <% end %>
+    <%= form_with url: import_catalog_transfer_path(catalog: catalog), multipart: true, class: "flex flex-wrap items-end gap-3" do |f| %>
+      <div>
+        <%= f.label :file, t("catalog_transfer.file"), class: "block text-sm font-medium text-slate-700" %>
+        <%= f.file_field :file, accept: ".xlsx", required: true, class: "min-h-12 max-w-full cursor-pointer py-2 text-sm" %>
+      </div>
+      <%= f.button t("catalog_transfer.import"), class: "min-h-12 cursor-pointer rounded-full bg-sky-800 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" %>
+    <% end %>
+    <p class="w-full text-sm text-slate-600"><%= t("catalog_transfer.hint") %></p>
+  </div>
+<% end %>

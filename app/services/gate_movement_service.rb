@@ -185,9 +185,12 @@ class GateMovementService
     end
   end
 
+  def self.free_footprint?(footprint, occupied, reserved = Set.new)
+    footprint.none? { |position| occupied.include?(position) || reserved.include?(position) }
+  end
+
   def self.free_and_supported?(footprint, occupied, reserved = Set.new)
-    footprint.none? { |position| occupied.include?(position) || reserved.include?(position) } &&
-      supported_footprint?(footprint, occupied)
+    free_footprint?(footprint, occupied, reserved) && supported_footprint?(footprint, occupied)
   end
 
   def self.supporting_other?(container, except_work_order_id: nil)

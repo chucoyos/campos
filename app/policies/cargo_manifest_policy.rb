@@ -2,13 +2,14 @@ class CargoManifestPolicy < ApplicationPolicy
   def index? = manager? || client_user?
   def show? = manager? || owner?
   def create? = manager? || (owner? && client_may_manage?)
-  def update? = record.draft? && (manager? || (owner? && client_may_manage?))
-  def destroy? = record.draft? && (user&.admin? || (owner? && client_may_manage?))
-  def confirm? = record.draft? && (manager? || (owner? && client_may_manage?))
-  def reopen? = record.confirmed? && user&.admin? && !record.general_cargo_receipt
+  def update? = record.draft? && (!record.initial_inventory? || user&.admin?) && (manager? || (owner? && client_may_manage?))
+  def destroy? = record.draft? && (!record.initial_inventory? || user&.admin?) && (user&.admin? || (owner? && client_may_manage?))
+  def confirm? = record.draft? && (!record.initial_inventory? || user&.admin?) && (manager? || (owner? && client_may_manage?))
+  def reopen? = record.confirmed? && user&.admin? && !record.general_cargo_receipt && !record.initial_inventory?
   def history? = user&.admin?
   def template? = show?
-  def import? = update?
+  def import? = update? && !record.initial_inventory?
+  def start_initial_inventory? = record.draft? && !record.initial_inventory? && user&.admin?
   def stage_photos? = record.is_a?(CargoManifest) && record.general_cargo? && show?
   def manage_stage_photos? = record.is_a?(CargoManifest) && record.general_cargo? && user&.admin?
 

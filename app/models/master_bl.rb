@@ -1,6 +1,7 @@
 class MasterBl < ApplicationRecord
   belongs_to :client
   has_many :containers, dependent: :restrict_with_error
+  has_one :initial_inventory_snapshot, as: :record, dependent: :destroy
   has_one_attached :document
 
   DOCUMENT_CONTENT_TYPES = %w[application/pdf].freeze
@@ -9,6 +10,7 @@ class MasterBl < ApplicationRecord
   normalizes :number, with: ->(number) { number.strip.upcase }
 
   validates :number, presence: true, uniqueness: true
+  validate :initial_registered_on_not_future
   validate :document_is_valid_pdf
 
   scope :with_dispatch_inventory, -> {
@@ -46,7 +48,18 @@ class MasterBl < ApplicationRecord
     !containers.where.not(status: "activo").exists?
   end
 
+  def self.registration_date_sql
+    zone = connection.quote(Time.zone.tzinfo.name)
+    "COALESCE(master_bls.initial_registered_on, (master_bls.created_at AT TIME ZONE 'UTC' AT TIME ZONE #{zone})::date)"
+  end
+
+  def registration_date = initial_registered_on || created_at.in_time_zone.to_date
+
   private
+
+  def initial_registered_on_not_future
+    errors.add(:initial_registered_on, :invalid) if initial_registered_on && initial_registered_on > Time.zone.today
+  end
 
   def document_is_valid_pdf
     return unless document.attached?

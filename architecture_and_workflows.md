@@ -50,6 +50,28 @@ La aplicación **Soluciones Campos** es una plataforma web logística diseñada 
 
 ---
 
+### Inventario inicial mediante la interfaz
+
+Este procedimiento es exclusivo de administración y sirve para registrar inventario que ya está físicamente en las instalaciones. Antes de empezar, verificar los catálogos y las ubicaciones habilitadas de patio y bodega. Las ubicaciones existentes pueden provenir de los seeds del proyecto; revisar sus efectos antes de ejecutarlos sobre una base con datos.
+
+1. Registrar o verificar clientes, transportes, servicios y embalajes. El intercambio de Excel descrito abajo permite trasladar estos catálogos entre entornos.
+2. Crear el MBL o editar uno existente sin operaciones en conflicto. Seleccionar **Registrar como inventario inicial** e indicar, si se conoce, la fecha original del MBL. Administración puede corregir o borrar esta fecha posteriormente desde la edición; el cambio afecta los listados, filtros y la prioridad de despacho. Si se desconoce, se utiliza la fecha real de creación para ordenar, sin inventar una fecha histórica.
+3. Crear o editar cada contenedor con o sin MBL, seleccionar **Registrar como inventario inicial** e indicar su estado físico, ubicación actual y fecha original de ingreso si se conoce. La ubicación es opcional; si se indica, debe estar habilitada, disponible y contar con espacio suficiente. Durante esta captura se admiten niveles superiores aunque los contenedores de soporte todavía no estén registrados: verificar la estiba física y capturar también los inferiores antes de operar. Esta excepción no aplica a los movimientos ordinarios. Un contenedor de MBL puede ubicarse en DESYCON sin iniciar la desconsolidación. Para resguardo, una fecha conocida se usa como inicio del almacenaje cuando también se indica la ubicación; de lo contrario, se deberá registrar el inicio del almacenaje antes de la salida.
+4. Abrir la captura de mercancías del contenedor o crear una captura de carga general y elegir **Registrar mercancía existente como inventario inicial**. Agregar o completar las partidas con el embalaje, cantidad y peso correspondientes, su ubicación de bodega y sección reales, y la fecha original de ubicación si se conoce.
+5. Confirmar solo cuando todas las partidas estén completas: la confirmación ubica todas las partidas y habilita su disponibilidad para despacho. La carga general inicial no requiere generar una recepción ficticia. Un manifiesto inicial confirmado no se puede reabrir para modificar partidas; verificarlo cuidadosamente antes de confirmar.
+
+Las fechas históricas son opcionales y no pueden ser futuras. Administración puede consultar la auditoría con el usuario, la fecha real de captura y la información original declarada. No se fabrican pases, movimientos, órdenes ni servicios históricos. Los registros existentes solo pueden incorporarse si no tienen operaciones incompatibles; las operaciones posteriores deben seguir los flujos normales. Esta captura no sustituye la conciliación física ni importa datos de staging automáticamente.
+
+### Intercambio de catálogos
+
+Administración puede exportar e importar Excel desde las listas de clientes, transportes, servicios y embalajes. Las importaciones omiten registros existentes sin modificarlos y muestran las filas omitidas; una fila inválida o una identidad ambigua impide crear cualquier registro del archivo. Los servicios predeterminados se omiten, por lo que sus tarifas y días de gracia deben ajustarse manualmente. El intercambio no incluye usuarios, perfiles fiscales ni tarifas particulares.
+
+Exportar primero el catálogo deseado para obtener sus encabezados y luego importar un archivo `.xlsx` de hasta 5 MB y 2,000 filas. Se incluyen registros activos e inactivos. Las identidades se comparan por nombre para clientes y transportes, código para embalajes y código o tipo operativo para servicios. Los campos booleanos se expresan como `true` o `false`. Revisar las filas omitidas aunque tengan datos diferentes: nunca se sobrescriben.
+
+Los embalajes básicos se insertan mediante una migración, no en `db:seed`; una base creada directamente desde el esquema puede necesitar que administración los incorpore. Los embalajes adicionales pueden transferirse desde otro entorno mediante Excel.
+
+---
+
 ### 3. Flujo de Despacho de Mercancía
 
 ```

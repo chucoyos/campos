@@ -72,6 +72,24 @@
     </div>
   <% end %>
 
+  <% if current_user.admin? && (container.new_record? || !InitialInventorySnapshot.exists?(record: container)) %>
+    <fieldset class="space-y-3 rounded-2xl bg-sky-50 p-4">
+      <label class="flex min-h-12 cursor-pointer items-center gap-3 font-medium text-sky-900">
+        <%= check_box_tag :initial_inventory, "1", params[:initial_inventory] == "1", class: "h-5 w-5" %>
+        <%= t("initial_inventory.container_option") %>
+      </label>
+      <%= label_tag :initial_status, t("initial_inventory.container_status"), class: "block text-sm font-medium" %>
+      <%= select_tag :initial_status, options_for_select(%w[activo lleno vacio].map { |status| [ t("containers.statuses.#{status}"), status ] }, params[:initial_status]),
+            include_blank: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+      <%= label_tag :initial_yard_slot_id, t("initial_inventory.yard_slot"), class: "block text-sm font-medium" %>
+      <%= select_tag :initial_yard_slot_id, options_from_collection_for_select(YardSlot.enabled.joins(:yard_block).merge(YardBlock.enabled).order(:code), :id, :code, params[:initial_yard_slot_id]),
+            include_blank: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+      <%= label_tag :initial_received_on, t("initial_inventory.received_on"), class: "block text-sm font-medium" %>
+      <%= date_field_tag :initial_received_on, params[:initial_received_on], max: Time.zone.today, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+      <p class="text-sm text-slate-600"><%= t("initial_inventory.container_hint") %></p>
+      <p class="text-sm text-amber-900"><%= t("initial_inventory.container_stacking_hint") %></p>
+    </fieldset>
+  <% end %>
   <div class="flex flex-wrap items-center gap-3 pt-2">
     <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-indigo-600 px-5 font-medium text-white transition-colors hover:bg-indigo-700" do %>
       <%= material_icon "save" %> <%= container.persisted? ? t("shared.actions.save") : t("shared.actions.create") %>

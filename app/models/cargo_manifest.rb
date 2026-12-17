@@ -4,6 +4,7 @@ class CargoManifest < ApplicationRecord
   belongs_to :client
   belongs_to :container, optional: true
   has_many :cargo_items, dependent: :destroy
+  has_one :initial_inventory_snapshot, as: :record, dependent: :destroy
   has_many :events, class_name: "CargoManifestEvent", dependent: :delete_all
   has_one :general_cargo_receipt, dependent: :restrict_with_error
   has_many_attached :opening_photos

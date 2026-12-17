@@ -6,6 +6,7 @@
   <p class="text-slate-600"><%= t("cargo_manifests.show.origin_identifier", value: @cargo_item.origin_identifier.presence || t("cargo_dispatch.tally.unavailable")) %></p>
   <p class="text-slate-600"><%= t("cargo_dispatch.evidence.origin", mbl: @cargo_manifest.container&.master_bl&.number || t("cargo_dispatch.tally.unavailable"), container: @cargo_manifest.container&.number || t("cargo_dispatch.tally.unavailable")) %></p>
   <% if @cargo_item.warehouse_slot %><p class="mt-2 flex items-center justify-center gap-1 font-medium text-sky-800"><%= material_icon "warehouse" %> <%= @cargo_item.location_label %></p><% end %>
+  <%= render "shared/initial_inventory_snapshot", snapshot: (current_user.admin? ? @cargo_item.initial_inventory_snapshot : nil) %>
   <% if @delivered_quantity.positive? %>
     <p class="mt-4 font-semibold text-emerald-800"><%= t(@delivered_quantity >= @cargo_item.quantity ? "cargo_dispatch.delivery.complete" : "cargo_dispatch.delivery.partial", count: @delivered_quantity) %></p>
     <% @delivery_history.each do |delivery| %>

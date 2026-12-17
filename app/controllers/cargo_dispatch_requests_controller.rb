@@ -121,13 +121,13 @@ class CargoDispatchRequestsController < ApplicationController
       .left_joins(cargo_manifest: { container: :master_bl })
       .joins("LEFT JOIN (#{totals.to_sql}) dispatch_totals ON dispatch_totals.cargo_item_id = cargo_items.id")
       .where(status: "stored", cargo_manifests: { client_id: client_id, status: "confirmed" })
-      .group("containers.id", "containers.number", "master_bls.number", "master_bls.created_at",
+      .group("containers.id", "containers.number", "master_bls.number", "master_bls.created_at", "master_bls.initial_registered_on",
         "cargo_packagings.id", "cargo_packagings.name")
       .having("SUM(#{available}) > 0")
       .select("containers.number AS container_number, master_bls.number AS master_bl_number, " \
         "cargo_packagings.name AS packaging_name, SUM(#{available})::bigint AS available_units, " \
         "SUM((#{available}) * cargo_items.weight_kg) AS known_weight, " \
         "SUM(CASE WHEN cargo_items.weight_kg IS NULL THEN #{available} ELSE 0 END)::bigint AS unknown_weight_units")
-      .order(Arel.sql("master_bls.created_at ASC NULLS LAST, containers.number, cargo_packagings.name"))
+      .order(Arel.sql("#{MasterBl.registration_date_sql} ASC, master_bls.created_at ASC, containers.number, cargo_packagings.name"))
   end
 end

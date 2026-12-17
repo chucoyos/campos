@@ -10,6 +10,7 @@ class CargoItem < ApplicationRecord
   belongs_to :cargo_packaging
   belongs_to :warehouse_slot, optional: true
   has_many :movements, class_name: "CargoItemMovement", dependent: :delete_all
+  has_one :initial_inventory_snapshot, as: :record, dependent: :destroy
   has_many :dispatch_allocations, class_name: "CargoDispatchAllocation", dependent: :restrict_with_error
 
   scope :with_physical_quantity, -> {
@@ -37,6 +38,10 @@ class CargoItem < ApplicationRecord
 
     event :store do
       transitions from: %i[captured stored], to: :stored, guard: :manifest_confirmed?, after: :record_movement
+    end
+
+    event :initialize_storage do
+      transitions from: :captured, to: :stored, guard: :initial_inventory_confirmed?
     end
 
     event :dispatch do
@@ -74,6 +79,7 @@ class CargoItem < ApplicationRecord
         errors.add(:base, :receipt_not_ready)
         raise ActiveRecord::RecordInvalid, self
       end
+
       @previous_location = [ warehouse_slot, slot_section ]
       @audit_user = user
       assign_attributes(warehouse_slot: slot, slot_section: section)
@@ -83,6 +89,15 @@ class CargoItem < ApplicationRecord
   rescue StandardError
     restore_attributes
     raise
+  end
+
+  def store_from_initial_inventory!(slot, section)
+    assign_attributes(warehouse_slot: slot, slot_section: section)
+    initialize_storage!
+  end
+
+  def initial_inventory_confirmed?
+    manifest_confirmed? && cargo_manifest.initial_inventory? && cargo_manifest.initial_inventory_completed_at.present?
   end
 
   # Identificador legible para distinguir bultos iguales en consola y etiquetas.

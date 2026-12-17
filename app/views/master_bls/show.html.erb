@@ -25,6 +25,7 @@
         <dd class="font-medium text-slate-800"><%= l(@master_bl.updated_at, format: :long) %></dd>
       </div>
     </dl>
+    <%= render "shared/initial_inventory_snapshot", snapshot: (current_user.admin? ? @master_bl.initial_inventory_snapshot : nil) %>
 
     <% if policy(@master_bl).update? || policy(@master_bl).destroy? %>
     <div class="mt-6 flex flex-wrap items-center gap-3">

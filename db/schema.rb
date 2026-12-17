@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_163832) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -223,6 +223,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_163832) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "general_receipt_required", default: true, null: false
+    t.boolean "initial_inventory", default: false, null: false
+    t.datetime "initial_inventory_completed_at"
     t.index ["client_id"], name: "index_cargo_manifests_on_client_id"
     t.index ["container_id"], name: "index_cargo_manifests_on_container_id", unique: true, where: "(container_id IS NOT NULL)"
     t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'confirmed'::character varying]::text[])", name: "cargo_manifests_status_valid"
@@ -524,12 +526,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_163832) do
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'in_yard'::character varying, 'confirmed'::character varying, 'completed'::character varying]::text[])", name: "general_cargo_receipts_status_valid"
   end
 
+  create_table "initial_inventory_snapshots", force: :cascade do |t|
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.bigint "created_by_id", null: false
+    t.date "source_date"
+    t.jsonb "details", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_initial_inventory_snapshots_on_created_by_id"
+    t.index ["record_type", "record_id"], name: "index_initial_inventory_snapshots_on_record", unique: true
+  end
+
   create_table "master_bls", force: :cascade do |t|
     t.string "number", null: false
     t.bigint "client_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "initial_registered_on"
     t.index ["client_id"], name: "index_master_bls_on_client_id"
+    t.index ["initial_registered_on"], name: "index_master_bls_on_initial_registered_on"
     t.index ["number"], name: "index_master_bls_on_number", unique: true
   end
 
@@ -899,6 +915,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_163832) do
   add_foreign_key "general_cargo_receipt_passes", "users", column: "requested_by_id"
   add_foreign_key "general_cargo_receipts", "cargo_manifests"
   add_foreign_key "general_cargo_receipts", "users", column: "confirmed_by_id"
+  add_foreign_key "initial_inventory_snapshots", "users", column: "created_by_id"
   add_foreign_key "master_bls", "clients"
   add_foreign_key "movement_pass_vehicles", "carriers"
   add_foreign_key "movement_pass_vehicles", "movement_passes", on_delete: :cascade

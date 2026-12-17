@@ -49,7 +49,7 @@ class CargoItemImporter
     errors = []
     created = 0
 
-    CargoItem.transaction do
+    CargoItem.transaction(requires_new: true) do
       rows.each do |row_number, packaging_value, description, quantity, weight_value, origin_identifier, qr_value|
         packaging = find_packaging(packaging_value)
         weight = parse_decimal(weight_value)

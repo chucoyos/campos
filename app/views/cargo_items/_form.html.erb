@@ -37,6 +37,23 @@
     <%= f.check_box :generate_qr, class: "h-5 w-5 rounded border-slate-300 text-indigo-600" %>
     <%= t(".generate_qr") %>
   </label>
+  <% if cargo_manifest.initial_inventory? && current_user.admin? %>
+    <% snapshot = cargo_item.persisted? ? cargo_item.initial_inventory_snapshot : nil %>
+    <% initial_field_prefix = "initial-item-#{local_assigns[:cancel] ? cargo_item.id : 'new'}" %>
+    <fieldset class="space-y-3 rounded-2xl bg-sky-50 p-4">
+      <legend class="font-medium text-sky-900"><%= t("initial_inventory.cargo_location") %></legend>
+      <%= label_tag "#{initial_field_prefix}-slot", t("initial_inventory.warehouse_slot"), class: "block text-sm font-medium" %>
+      <%= select_tag :initial_warehouse_slot_id,
+            options_from_collection_for_select(@initial_warehouse_slots, :id, :code, params[:initial_warehouse_slot_id] || snapshot&.details&.fetch("slot_id", nil)),
+            id: "#{initial_field_prefix}-slot", include_blank: true, required: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+      <%= label_tag "#{initial_field_prefix}-section", t("initial_inventory.section"), class: "block text-sm font-medium" %>
+      <%= select_tag :initial_section, options_for_select(WarehouseSlot::SECTIONS, params[:initial_section] || snapshot&.details&.fetch("section", nil)),
+            id: "#{initial_field_prefix}-section", include_blank: true, required: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+      <%= label_tag "#{initial_field_prefix}-date", t("initial_inventory.stored_on"), class: "block text-sm font-medium" %>
+      <%= date_field_tag :initial_stored_on, params[:initial_stored_on] || snapshot&.source_date, max: Time.zone.today,
+            id: "#{initial_field_prefix}-date", class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+    </fieldset>
+  <% end %>
   <div class="flex flex-wrap gap-3">
     <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-indigo-600 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-indigo-700 active:scale-95" do %>
       <%= material_icon local_assigns[:cancel] ? "save" : "add" %> <%= local_assigns[:submit_label] || t(".add") %>

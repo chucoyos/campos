@@ -1,4 +1,11 @@
   <section class="mt-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
+    <% if policy(manifest).start_initial_inventory? %>
+      <%= button_to t("initial_inventory.cargo_start"), start_initial_inventory_cargo_manifest_path(manifest), method: :patch,
+            form: { data: { turbo_confirm: t("initial_inventory.cargo_start_confirm") } },
+            class: "mb-4 min-h-12 cursor-pointer rounded-full bg-sky-100 px-5 font-medium text-sky-900" %>
+    <% elsif manifest.initial_inventory? && manifest.draft? %>
+      <p class="mb-4 rounded-2xl bg-sky-50 p-4 text-sm text-sky-900"><%= t("initial_inventory.cargo_hint") %></p>
+    <% end %>
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-lg font-bold text-slate-900"><%= t("cargo_manifests.show.items_title") %> (<%= items.size %>)</h2>
       <% if manifest.draft? && policy(manifest).confirm? && items.any? %>
@@ -89,6 +96,7 @@
         <h2 class="mb-4 text-lg font-bold text-slate-900"><%= t("cargo_manifests.show.new_item") %></h2>
         <%= render "cargo_items/form", cargo_item: new_item, cargo_manifest: manifest, packagings: packagings %>
       </div>
+      <% if policy(manifest).import? %>
       <div class="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
         <h2 class="mb-2 text-lg font-bold text-slate-900"><%= t("cargo_manifests.show.import_title") %></h2>
         <p class="mb-4 text-sm text-slate-500"><%= t("cargo_manifests.show.import_hint") %></p>
@@ -106,5 +114,6 @@
           <% end %>
         <% end %>
       </div>
+      <% end %>
     </section>
   <% end %>

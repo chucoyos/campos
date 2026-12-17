@@ -17,6 +17,7 @@ class Container < ApplicationRecord
   belongs_to :client, optional: true
   belongs_to :current_yard_slot, class_name: "YardSlot", optional: true
   has_one :cargo_manifest, dependent: :restrict_with_error
+  has_one :initial_inventory_snapshot, as: :record, dependent: :destroy
   has_many :assignments, class_name: "ContainerAssignment", dependent: :restrict_with_error
   has_many :cargo_dispatch_instruction_containers, dependent: :restrict_with_error
   has_many :movement_passes, dependent: :restrict_with_error

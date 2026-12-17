@@ -54,6 +54,7 @@
         <dd class="font-medium text-slate-800"><%= l(@container.updated_at, format: :long) %></dd>
       </div>
     </dl>
+    <%= render "shared/initial_inventory_snapshot", snapshot: (current_user.admin? ? InitialInventorySnapshot.find_by(record: @container) : nil) %>
 
     <% if policy(@container).update? %>
     <div class="mt-6 flex flex-wrap items-center gap-3">

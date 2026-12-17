@@ -160,7 +160,7 @@ class CargoDispatchTripsController < ApplicationController
         available: items.sum { |item| available_quantity(item) },
         packagings: items.group_by(&:cargo_packaging).transform_values { |lines| lines.sum { |item| available_quantity(item) } }
       }
-    end.sort_by { |group| [ group[:master_bl].created_at.in_time_zone.to_date, group[:available], group[:master_bl].created_at, group[:master_bl].id ] }
+    end.sort_by { |group| [ group[:master_bl].registration_date, group[:available], group[:master_bl].created_at, group[:master_bl].id ] }
   end
 
   def available_quantity(item)

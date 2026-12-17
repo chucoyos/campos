@@ -35,7 +35,7 @@ class ContainersController < ApplicationController
     @container.client_id = current_user.client_id if current_user.client_member? && @container.master_bl_id.blank?
     authorize @container
 
-    if @container.save
+    if save_container
       redirect_to (@container.master_bl || @container), notice: t("flash.containers.create")
     else
       render :new, status: :unprocessable_content
@@ -46,7 +46,7 @@ class ContainersController < ApplicationController
   end
 
   def update
-    if update_container
+    if initial_inventory_requested? ? save_container(container_params) : update_container
       redirect_to containers_path, notice: t("flash.containers.update")
     else
       render :edit, status: :unprocessable_content
@@ -182,5 +182,18 @@ class ContainersController < ApplicationController
     permitted << :status
     permitted << :client_id if action_name == "create" && !current_user.client_member?
     params.expect(container: permitted)
+  end
+
+  def initial_inventory_requested?
+    ActiveModel::Type::Boolean.new.cast(params[:initial_inventory])
+  end
+
+  def save_container(attributes = {})
+    return @container.save unless initial_inventory_requested?
+
+    authorize :initial_inventory, :create?
+    InitialContainerCapture.new(container: @container, user: current_user, attributes: attributes,
+      status: params[:initial_status], yard_slot_id: params[:initial_yard_slot_id],
+      source_date: params[:initial_received_on]).call
   end
 end

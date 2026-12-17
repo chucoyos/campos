@@ -26,6 +26,9 @@ RSpec.describe "Acceso del cliente", type: :request do
       post master_bls_path, params: { master_bl: { number: "MBL-NEW", client_id: other_client.id } }
 
       expect(MasterBl.find_by(number: "MBL-NEW").client).to eq(client)
+      expect(response).to redirect_to(master_bl_path(MasterBl.find_by!(number: "MBL-NEW")))
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
     end
 
     it "carga el documento de su MBL abierto" do

@@ -16,7 +16,7 @@ class CargoItemsController < ApplicationController
     @cargo_item = @cargo_manifest.cargo_items.build(cargo_item_params)
     authorize @cargo_item
 
-    if @cargo_item.save
+    if save_cargo_item
       redirect_back_or_to @cargo_manifest, notice: t("flash.cargo_manifests.item_created")
     else
       load_manifest_items
@@ -26,7 +26,8 @@ class CargoItemsController < ApplicationController
 
   def update
     authorize @cargo_item
-    if @cargo_item.update(cargo_item_params)
+    @cargo_item.assign_attributes(cargo_item_params)
+    if save_cargo_item
       redirect_back_or_to @cargo_manifest, notice: t("flash.cargo_manifests.item_updated")
     else
       load_manifest_items
@@ -36,7 +37,11 @@ class CargoItemsController < ApplicationController
 
   def destroy
     authorize @cargo_item
-    @cargo_item.destroy!
+    @cargo_manifest.with_lock do
+      @cargo_item.cargo_manifest = @cargo_manifest
+      authorize @cargo_item, :destroy?
+      @cargo_item.destroy!
+    end
     redirect_back_or_to @cargo_manifest, notice: t("flash.cargo_manifests.item_destroyed")
   end
 
@@ -56,5 +61,21 @@ class CargoItemsController < ApplicationController
 
   def cargo_item_params
     params.expect(cargo_item: %i[cargo_packaging_id description quantity weight_kg origin_identifier generate_qr])
+  end
+
+  def save_cargo_item
+    @cargo_manifest.with_lock do
+      @cargo_item.cargo_manifest = @cargo_manifest
+      authorize @cargo_item, @cargo_item.persisted? ? :update? : :create?
+      if @cargo_manifest.initial_inventory?
+        authorize :initial_inventory, :create?
+        InitialCargoCapture.new(manifest: @cargo_manifest, user: current_user).stage_item!(
+          item: @cargo_item, slot_id: params[:initial_warehouse_slot_id],
+          section: params[:initial_section], source_date: params[:initial_stored_on]
+        )
+      else
+        @cargo_item.save
+      end
+    end
   end
 end

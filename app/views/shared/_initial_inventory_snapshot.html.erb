@@ -1,0 +1,10 @@
+<% if current_user.admin? && snapshot %>
+  <div class="mt-4 rounded-2xl bg-sky-50 p-4 text-sm text-sky-900">
+    <p class="font-semibold"><%= t("initial_inventory.audit_title") %></p>
+    <p><%= t("initial_inventory.audit_date", date: snapshot.source_date ? l(snapshot.source_date) : t("initial_inventory.unknown_date")) %></p>
+    <% if snapshot.details["yard_slot_code"].present? || snapshot.details["slot_code"].present? %>
+      <p><%= t("initial_inventory.audit_location", location: [ snapshot.details["yard_slot_code"] || snapshot.details["slot_code"], snapshot.details["section"] ].compact.join(" · ")) %></p>
+    <% end %>
+    <p><%= t("initial_inventory.audit_actor", user: snapshot.created_by.email, date: l(snapshot.updated_at, format: :long)) %></p>
+  </div>
+<% end %>

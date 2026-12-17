@@ -20,6 +20,21 @@
     <%= f.label :client_id, class: "mb-1 block text-sm font-medium text-slate-700" %>
     <%= f.collection_select :client_id, Client.order(:name), :id, :name, { prompt: t(".client_prompt") }, class: "w-full rounded-2xl border border-slate-200 bg-white p-3 focus:border-indigo-500 focus:outline-none" %>
   </div>
+  <% snapshot = master_bl.initial_inventory_snapshot unless master_bl.new_record? %>
+    <fieldset class="space-y-3 rounded-2xl bg-sky-50 p-4">
+      <% if snapshot %>
+        <%= hidden_field_tag :initial_inventory, "1" %>
+        <p class="font-medium text-sky-900"><%= t("initial_inventory.master_bl_option") %></p>
+      <% else %>
+        <label class="flex min-h-12 cursor-pointer items-center gap-3 font-medium text-sky-900">
+          <%= check_box_tag :initial_inventory, "1", params[:initial_inventory] == "1", class: "h-5 w-5" %>
+          <%= t("initial_inventory.master_bl_option") %>
+        </label>
+      <% end %>
+      <%= label_tag :initial_registered_on, t("initial_inventory.master_bl_date"), class: "block text-sm font-medium text-slate-700" %>
+      <%= date_field_tag :initial_registered_on, params.key?(:initial_registered_on) ? params[:initial_registered_on] : snapshot&.source_date, max: Time.zone.today, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+      <p class="text-sm text-slate-600"><%= t(snapshot ? "initial_inventory.master_bl_edit_hint" : "initial_inventory.master_bl_hint") %></p>
+    </fieldset>
   <% end %>
 
   <div class="flex flex-wrap items-center gap-3 pt-2">

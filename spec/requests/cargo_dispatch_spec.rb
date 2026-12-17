@@ -160,6 +160,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
       line.store_at!(slot, "A", admin)
       line
     end
+
     roll = create(:cargo_item, cargo_manifest: create(:cargo_manifest, client: client,
       container: create(:container, :with_master_bl, master_bl: mbls[1])), weight_kg: 800)
     roll.cargo_manifest.confirm_by!(admin)
@@ -201,6 +202,26 @@ RSpec.describe "Despacho de mercancía", type: :request do
     expect(trip.allocations.sole).to have_attributes(cargo_item: lines[2], reserved_quantity: 2)
     get cargo_dispatch_trip_path(trip)
     expect(Nokogiri::HTML(response.body).css("details[data-mbl-id]").map { |group| group["data-mbl-id"].to_i }).not_to include(mbls[2].id)
+  end
+
+  it "prioritizes the historical MBL registration date in dispatch" do
+    dispatch_request = CargoDispatchRequest.create!(client: client, requested_by: client_user, destination: "Destino")
+    dispatch_request.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 2)
+    trip = dispatch_request.trips.create!(origin_type: "mbl", created_by: admin)
+    normal = create(:master_bl, client: client, number: "NORMAL")
+    historical = create(:master_bl, client: client, number: "HISTORICO", initial_registered_on: Date.new(2020, 1, 2))
+    [ normal, historical ].each do |mbl|
+      manifest = create(:cargo_manifest, client: client, container: create(:container, :with_master_bl, master_bl: mbl))
+      line = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: 1, weight_kg: nil)
+      manifest.confirm_by!(admin)
+      line.store_at!(create(:warehouse_slot), "A", admin)
+    end
+    sign_in admin
+
+    get cargo_dispatch_trip_path(trip)
+    groups = Nokogiri::HTML(response.body).css("details[data-mbl-id]")
+    expect(groups.map { |group| group["data-mbl-id"].to_i }).to eq([ historical.id, normal.id ])
+    expect(groups.first.text).to include(I18n.l(historical.initial_registered_on, format: :short))
   end
 
   it "warns about a weight reservation over target before preparing the trip" do

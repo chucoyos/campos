@@ -10,6 +10,7 @@
         <p class="mt-1 text-slate-600"><%= @cargo_manifest.client.name %></p>
         <p class="mt-2 text-sm text-slate-500"><%= t("cargo_manifests.statuses.#{@cargo_manifest.status}") %></p>
       </div>
+      <%= render "shared/initial_inventory_snapshot", snapshot: (current_user.admin? ? @cargo_manifest.initial_inventory_snapshot : nil) %>
       <% if policy(@cargo_manifest).update? %>
         <%= link_to edit_cargo_manifest_path(@cargo_manifest), class: "flex min-h-12 items-center gap-2 rounded-full bg-slate-100 px-5 font-medium text-slate-700 hover:bg-slate-200" do %>
           <%= material_icon "edit" %> <%= t("shared.actions.edit") %>

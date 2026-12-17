@@ -12,7 +12,7 @@
       <summary class="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-3 rounded-2xl p-4 transition-all duration-200 ease-out hover:bg-sky-100 [&::-webkit-details-marker]:hidden">
         <%= material_icon "directions_boat", classes: "text-sky-800" %>
         <span class="min-w-0 flex-1">
-          <span class="block font-bold text-sky-950"><%= master_bl.number %> · <%= l(master_bl.created_at.to_date, format: :short) %></span>
+          <span class="block font-bold text-sky-950"><%= master_bl.number %> · <%= l(master_bl.registration_date, format: :short) %></span>
           <span class="block text-sm text-sky-900"><%= t("cargo_dispatch.ui.available", count: group[:available]) %></span>
           <span class="block text-sm text-slate-700"><%= group[:packagings].sort_by { |packaging, _| packaging.name.downcase }.map { |packaging, count| packaging_quantity_label(packaging, count) }.join(" · ") %></span>
         </span>

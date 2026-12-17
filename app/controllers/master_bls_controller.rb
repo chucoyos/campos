@@ -7,9 +7,9 @@ class MasterBlsController < ApplicationController
     authorize MasterBl
     scope = apply_filters(policy_scope(MasterBl).with_dispatch_inventory.includes(:client))
     scope = if params[:sort] == "available"
-      scope.order(Arel.sql("COALESCE(dispatch_inventory.available_units, 0) ASC"), :created_at, :id)
+      scope.order(Arel.sql("COALESCE(dispatch_inventory.available_units, 0) ASC"), Arel.sql(MasterBl.registration_date_sql), :created_at, :id)
     else
-      scope.order(:created_at, :id)
+      scope.order(Arel.sql(MasterBl.registration_date_sql), :created_at, :id)
     end
     @pagy, @master_bls = paginate(scope)
   end
@@ -28,8 +28,8 @@ class MasterBlsController < ApplicationController
     @master_bl.client_id = current_user.client_id if current_user.client_member?
     authorize @master_bl
 
-    if @master_bl.save
-      redirect_to master_bls_path, notice: t("flash.master_bls.create")
+    if save_master_bl
+      redirect_to @master_bl, notice: t("flash.master_bls.create")
     else
       render :new, status: :unprocessable_content
     end
@@ -39,7 +39,7 @@ class MasterBlsController < ApplicationController
   end
 
   def update
-    if @master_bl.update(master_bl_params)
+    if save_master_bl(master_bl_params)
       redirect_to master_bls_path, notice: t("flash.master_bls.update")
     else
       render :edit, status: :unprocessable_content
@@ -128,8 +128,8 @@ class MasterBlsController < ApplicationController
 
   def date_filter(scope, value, direction)
     date = Date.iso8601(value)
-    boundary = direction == :from ? date.in_time_zone.beginning_of_day : date.in_time_zone.end_of_day
-    direction == :from ? scope.where("master_bls.created_at >= ?", boundary) : scope.where("master_bls.created_at <= ?", boundary)
+    operator = direction == :from ? ">=" : "<="
+    scope.where("#{MasterBl.registration_date_sql} #{operator} ?", date)
   rescue Date::Error
     flash.now[:alert] = t("master_bls.inventory.invalid_date")
     scope.none
@@ -148,5 +148,17 @@ class MasterBlsController < ApplicationController
     permitted = %i[number]
     permitted << :client_id if current_user.admin?
     params.expect(master_bl: permitted)
+  end
+
+  def save_master_bl(attributes = {})
+    if ActiveModel::Type::Boolean.new.cast(params[:initial_inventory])
+      authorize :initial_inventory, :create?
+      InitialMasterBlCapture.new(master_bl: @master_bl, user: current_user, attributes: attributes,
+        source_date: params[:initial_registered_on]).call
+    elsif attributes.present?
+      @master_bl.update(attributes)
+    else
+      @master_bl.save
+    end
   end
 end
