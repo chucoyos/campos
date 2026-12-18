@@ -55,14 +55,14 @@ class MasterBlsController < ApplicationController
   end
 
   def template
-    send_data ContainerSpreadsheet.template, filename: "#{@master_bl.number.parameterize(preserve_case: true)}.xlsx", type: ContainerSpreadsheet::CONTENT_TYPE, disposition: "attachment"
+    send_data ContainerSpreadsheet.template(master_bl: @master_bl), filename: "#{@master_bl.number.parameterize(preserve_case: true)}.xlsx", type: ContainerSpreadsheet::CONTENT_TYPE, disposition: "attachment"
   end
 
   def import
-    result = ContainerImporter.new(@master_bl, params[:file]).call
+    result = ContainerImporter.new(@master_bl, params[:file], user: current_user).call
 
     if result.success?
-      redirect_to @master_bl, notice: t("flash.master_bls.import", count: result.created)
+      redirect_to @master_bl, notice: t("flash.master_bls.import_combined", containers: result.created, cargo: result.cargo_created)
     else
       @import_errors = result.errors
       load_containers

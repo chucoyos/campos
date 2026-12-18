@@ -126,6 +126,7 @@
     </div>
 
     <% if policy(@master_bl).import? %>
+    <p class="mb-2 text-sm text-slate-600"><%= t("master_bls.show.import_hint") %></p>
     <%= form_with url: import_master_bl_path(@master_bl), multipart: true,
           data: { controller: "file-required" },
           class: "mb-4 flex flex-col gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 sm:flex-row sm:items-center" do |f| %>

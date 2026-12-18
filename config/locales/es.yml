@@ -792,6 +792,7 @@ es:
       import:
         one: "Se cargó 1 contenedor."
         other: "Se cargaron %{count} contenedores."
+      import_combined: "Se cargaron %{containers} contenedores y %{cargo} partidas de mercancía."
     cargo_manifests:
       create: "Registro de mercancía creado."
       update: "Registro de mercancía actualizado."
@@ -1138,6 +1139,8 @@ es:
     container_source: "Heredado del contenedor"
   container_import:
     sheet: "Contenedores"
+    available_sheet: "Contenedores disponibles"
+    invalid_number: "Escribe 4 letras seguidas de 7 números, sin espacios ni guiones."
     instructions_sheet: "Instrucciones"
     instructions:
       - "Llena una fila por contenedor en la hoja Contenedores, empezando en la fila 2."
@@ -1147,13 +1150,25 @@ es:
       - "Categoría: Imp, Exp, N/A o Empty."
       - "IMO: Sí o No. Si se deja vacío, el contenedor se registra como No IMO."
       - "Los contenedores se crean con estado Activo y quedan asociados al MBL desde donde se carga el archivo."
+      - "En Mercancías, indica el número del contenedor nuevo o existente de este MBL en cada fila."
+      - "La mercancía hereda la condición IMO del contenedor; no es necesario capturarla en Mercancías."
+      - "El desplegable de Mercancías incluye los contenedores capturados en este archivo y los existentes al descargarlo; vuelve a descargar la plantilla para actualizar los existentes."
+      - "Para contenedores existentes, deja su fila fuera de Contenedores. Solo se admiten capturas en borrador que permitan importar."
+      - "Las mercancías se agregan sin detectar duplicados: no vuelvas a cargar las mismas filas."
+      - "Puedes importar solo contenedores o solo mercancías; las capturas quedan en borrador."
       - "Si alguna fila tiene errores no se carga ninguna."
     errors:
       no_file: "Selecciona un archivo Excel."
       invalid_file: "El archivo debe ser un Excel (.xlsx) válido de máximo 2 MB."
-      empty: "El archivo no tiene contenedores."
+      empty: "El archivo no tiene contenedores ni mercancías."
       too_many: "El archivo supera el máximo de %{max} contenedores."
-      row: "Fila %{row}: %{messages}"
+      row: "Fila %{row}: %{messages} (Contenedores)"
+      invalid_sheets: "El archivo contiene hojas no reconocidas; utiliza la plantilla descargada."
+      invalid_headers: "Los encabezados de la hoja de mercancías no coinciden con la plantilla."
+      cargo_reference: "Mercancías, fila %{row}: el contenedor %{number} no existe o no es único en este MBL."
+      cargo_forbidden: "No se pueden importar mercancías para el contenedor %{number}; verifica los permisos y el estado de su captura."
+      cargo_manifest: "No se pudo crear la captura del contenedor %{number}: %{messages}"
+      concurrent_conflict: "Otro proceso modificó los registros durante la importación. Vuelve a intentarlo."
   errors:
     back_home: "Ir al inicio"
     "400":
@@ -1207,9 +1222,10 @@ es:
     show:
       new_container: "Nuevo contenedor"
       download_template: "Descargar plantilla Excel"
-      upload_label: "Archivo Excel con contenedores"
-      upload: "Cargar contenedores"
-      import_failed: "No se cargó ningún contenedor. Corrige estos errores y vuelve a intentarlo:"
+      upload_label: "Archivo Excel con contenedores y mercancías"
+      upload: "Cargar Excel"
+      import_hint: "Puedes cargar contenedores y mercancías en el mismo archivo. Las mercancías se agregan sin detectar duplicados; no cargues las mismas filas dos veces."
+      import_failed: "No se cargaron contenedores ni mercancías. Corrige estos errores y vuelve a intentarlo:"
       no_containers: "Este MBL aún no tiene contenedores."
       document_title: "Documento MBL"
       document_hint: "Sube el documento MBL en PDF (máximo 10 MB)."
@@ -1348,8 +1364,8 @@ es:
       - "Caja y otros embalajes agrupados: una fila por descripción con la cantidad total, sin peso por unidad."
       - "Identificador de origen: opcional, aplica a cualquier embalaje."
       - "Generar QR: Sí o No. Solo aplica a embalajes individuales con QR disponible."
-      - "IMO: opcional; si se indica Sí o No debe coincidir con la condición del contenedor o de la carga general. No modifica esa condición."
       - "Si alguna fila tiene errores no se carga ninguna."
+    imo_instruction: "La mercancía hereda IMO del contenedor o de la captura de carga general. En plantillas anteriores, el IMO opcional debe coincidir con esa condición."
     errors:
       no_file: "Selecciona un archivo Excel."
       invalid_file: "El archivo debe ser un Excel (.xlsx) válido de máximo 5 MB."

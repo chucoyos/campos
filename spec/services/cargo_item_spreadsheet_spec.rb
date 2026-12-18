@@ -11,7 +11,7 @@ RSpec.describe CargoItemSpreadsheet do
     book = Roo::Excelx.new(file.path)
 
     expect(book.sheets).to eq([ "Mercancías", "Catálogo de embalajes", "Instrucciones" ])
-    expect(book.sheet("Mercancías").row(1)).to eq([ "Embalaje", "Descripción de la mercancía", "Cantidad", "Peso (kg)", "Identificador de origen", "Generar etiqueta QR", "IMO" ])
+    expect(book.sheet("Mercancías").row(1)).to eq([ "Embalaje", "Descripción de la mercancía", "Cantidad", "Peso (kg)", "Identificador de origen", "Generar etiqueta QR" ])
     expect(book.sheet("Catálogo de embalajes").column(1).drop(1)).to contain_exactly("Caja", "Rollo")
   end
 
@@ -22,6 +22,7 @@ RSpec.describe CargoItemSpreadsheet do
 
     expect(sheet.last_row).to eq(1)
     expect(xml).not_to include('sqref="B2:B2001"')
+    expect(xml).not_to include('sqref="G2:G2001"')
   end
 
   it "can be imported by packaging name" do

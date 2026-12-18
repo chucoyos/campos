@@ -133,7 +133,31 @@ RSpec.describe "MasterBls", type: :request do
       file = build_xlsx([ [ "MSKU1234567", 20, "DC", "Imp" ], [ "TGHU7654321", 40, "HC", "Exp" ] ])
       expect { post import_master_bl_path(record), params: { file: file } }.to change { record.containers.count }.by(2)
       expect(response).to redirect_to(master_bl_path(record))
-      expect(flash[:notice]).to eq(I18n.t("flash.master_bls.import", count: 2))
+      expect(flash[:notice]).to eq(I18n.t("flash.master_bls.import_combined", containers: 2, cargo: 0))
+    end
+
+    it "imports a container and its cargo through the MBL" do
+      packaging = create(:cargo_packaging)
+      package = Axlsx::Package.new
+      package.workbook.add_worksheet(name: "Contenedores") do |sheet|
+        sheet.add_row %w[Número Tamaño Tipo Categoría IMO]
+        sheet.add_row [ "MSKU1234567", 20, "DC", "Imp", "Sí" ]
+      end
+      package.workbook.add_worksheet(name: "Mercancías") do |sheet|
+        sheet.add_row [ Container.human_attribute_name(:number), *CargoItemSpreadsheet.new.headers(include_imo: true) ]
+        sheet.add_row [ "MSKU1234567", packaging.code, "Rollo", 1, 800, nil, "No", "Sí" ]
+      end
+      file = Tempfile.new([ "mbl", ".xlsx" ])
+      file.binmode
+      file.write(package.to_stream.read)
+      file.flush
+      upload = Rack::Test::UploadedFile.new(file.path, ContainerSpreadsheet::CONTENT_TYPE, true, original_filename: "mbl.xlsx")
+
+      post import_master_bl_path(record), params: { file: upload }
+
+      expect(response).to redirect_to(master_bl_path(record))
+      expect(flash[:notice]).to eq(I18n.t("flash.master_bls.import_combined", containers: 1, cargo: 1))
+      expect(record.containers.find_by!(number: "MSKU1234567").cargo_manifest.cargo_items.count).to eq(1)
     end
 
     it "shows row errors and imports nothing when the file is invalid" do

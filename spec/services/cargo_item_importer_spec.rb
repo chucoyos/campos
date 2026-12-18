@@ -6,9 +6,25 @@ RSpec.describe CargoItemImporter do
   let!(:box) { create(:cargo_packaging, :box) }
 
   def import_rows(rows)
-    headers = %w[Embalaje Descripción Cantidad Peso_kg Identificador_origen Generar_QR]
+    headers = %w[Embalaje Descripción Cantidad Peso_kg Identificador_origen Generar_QR IMO]
     file = build_xlsx(rows, header: headers, filename: "mercancias.xlsx")
     described_class.new(manifest, file).call
+  end
+
+  it "imports the new six-column template and inherits IMO for general and container cargo" do
+    manifest.update!(general_imo: true)
+    master_bl = create(:master_bl)
+    container = create(:container, :with_master_bl, master_bl: master_bl, imo: true)
+    container_manifest = create(:cargo_manifest, container: container, client: master_bl.client)
+
+    [ manifest, container_manifest ].each do |target|
+      file = build_xlsx([ [ roll.code, "Rollo acero", 1, 840, nil, "No" ] ],
+        header: CargoItemSpreadsheet.new.headers, filename: "mercancias.xlsx")
+      result = described_class.new(target, file).call
+
+      expect(result).to be_success
+      expect(target.cargo_items.first).to be_imo
+    end
   end
 
   it "imports mixed individual and aggregate packaging lines" do

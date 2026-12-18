@@ -26,6 +26,10 @@ class CargoItemImporter
     failure(I18n.t("cargo_import.errors.invalid_file"))
   end
 
+  def import_rows(rows)
+    save(rows)
+  end
+
   private
 
   def valid_file?
