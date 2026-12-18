@@ -2,6 +2,7 @@
   <section class="space-y-4 rounded-3xl bg-white p-6 shadow-sm">
     <h1 class="flex items-center gap-2 text-2xl font-bold"><%= material_icon "qr_code_2" %> <%= t("general_receipts.pass_title") %></h1>
     <p><%= t("general_receipts.number", number: @pass.general_cargo_receipt_id) %> · <%= t("general_receipts.statuses.#{@pass.status}") %></p>
+    <%= imo_badge(@pass.general_cargo_receipt.cargo_manifest) %>
     <p><%= @pass.operator_name %> · <%= @pass.plate %></p>
     <p class="text-sm text-slate-600"><%= @pass.entered_at? ? t("general_receipts.entered_at", time: l(@pass.entered_at.in_time_zone, format: :long)) : t("general_receipts.expires_at", time: l(@pass.expires_at.in_time_zone, format: :long)) %></p>
     <p class="text-sm text-slate-600"><%= t("general_receipts.pass_hint") %></p>

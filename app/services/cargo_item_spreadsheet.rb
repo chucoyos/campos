@@ -1,7 +1,7 @@
 # Genera la plantilla de Excel para capturar mercancías de un registro.
 class CargoItemSpreadsheet
   CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".freeze
-  COLUMN_COUNT = 6
+  COLUMN_COUNT = 7
 
   def self.template
     new.template
@@ -16,7 +16,7 @@ class CargoItemSpreadsheet
 
     workbook.add_worksheet(name: I18n.t("cargo_import.sheet")) do |sheet|
       sheet.add_row headers, style: styles[:header], height: 30
-      sheet.column_widths 22, 38, 12, 14, 26, 14
+      sheet.column_widths 22, 38, 12, 14, 26, 14, 14
       sheet.sheet_view.pane { |pane| pane.top_left_cell = "A2"; pane.state = :frozen; pane.y_split = 1 }
 
       sheet.add_data_validation("A2:A#{last_row}", type: :list, formula1: "'#{catalog_sheet_name}'!$A$2:$A$#{packagings.size + 1}",
@@ -27,6 +27,8 @@ class CargoItemSpreadsheet
         allowBlank: true, showErrorMessage: true, errorTitle: headers[3], error: I18n.t("cargo_import.validation.weight"))
       sheet.add_data_validation("F2:F#{last_row}", type: :list, formula1: "\"#{yes_no.join(',')}\"",
         allowBlank: true, showErrorMessage: true, errorTitle: headers[5], error: I18n.t("cargo_import.validation.yes_no"))
+      sheet.add_data_validation("G2:G#{last_row}", type: :list, formula1: "\"#{yes_no.join(',')}\"",
+        allowBlank: true, showErrorMessage: true, errorTitle: headers[6], error: I18n.t("cargo_import.validation.yes_no"))
     end
 
     workbook.add_worksheet(name: catalog_sheet_name) do |sheet|
@@ -52,7 +54,8 @@ class CargoItemSpreadsheet
   def headers
     [ CargoItem.human_attribute_name(:cargo_packaging), CargoItem.human_attribute_name(:description),
       CargoItem.human_attribute_name(:quantity), CargoItem.human_attribute_name(:weight_kg),
-      CargoItem.human_attribute_name(:origin_identifier), CargoItem.human_attribute_name(:generate_qr) ]
+      CargoItem.human_attribute_name(:origin_identifier), CargoItem.human_attribute_name(:generate_qr),
+      Container.human_attribute_name(:imo) ]
   end
 
   def catalog_headers

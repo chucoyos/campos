@@ -28,13 +28,17 @@ class CargoManifest < ApplicationRecord
   validates :container_id, uniqueness: true, allow_nil: true
   validate :container_matches_client
   validate :general_stage_photos
+  validate :general_imo_only_for_general_cargo
+
+  before_validation :clear_general_imo_for_container, if: :will_save_change_to_container_id?
 
   scope :with_items_count, -> {
     select("cargo_manifests.*, (SELECT COUNT(*) FROM cargo_items WHERE cargo_items.cargo_manifest_id = cargo_manifests.id) AS items_count")
   }
   scope :for_client, ->(client_id) { where(client_id: client_id) }
 
-  def general_cargo? = container_id.nil?
+  def general_cargo? = container_id.nil? && !(association(:container).loaded? && association(:container).target&.new_record?)
+  def imo? = general_cargo? ? general_imo? : container.imo?
   def requires_general_receipt? = general_cargo? && general_receipt_required?
 
   def ready_for_dispatch?
@@ -59,6 +63,14 @@ class CargoManifest < ApplicationRecord
   end
 
   private
+
+  def clear_general_imo_for_container
+    self.general_imo = false if !general_cargo? && !will_save_change_to_general_imo?
+  end
+
+  def general_imo_only_for_general_cargo
+    errors.add(:general_imo, :invalid) if !general_cargo? && general_imo?
+  end
 
   def fire_locked(event, user)
     with_lock do

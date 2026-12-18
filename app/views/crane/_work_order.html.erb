@@ -9,6 +9,7 @@
     <div>
       <p class="text-sm font-medium text-slate-500"><%= t(".container") %></p>
       <h2 class="mt-1 text-2xl font-bold text-slate-900"><%= container.number %></h2>
+      <%= imo_badge(container) %>
       <p class="text-sm text-slate-600"><%= t("containers.sizes.#{container.size}") %> · <%= t("containers.statuses.#{container.status}") %></p>
     </div>
     <span class="rounded-full bg-amber-100 px-4 py-2 text-sm font-semibold text-amber-800"><%= t("crane.types.#{work_order.movement_type}") %></span>

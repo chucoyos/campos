@@ -2,6 +2,7 @@
   <section class="space-y-4 rounded-3xl bg-white p-6 shadow-sm">
     <h1 class="flex items-center gap-2 text-2xl font-bold"><%= material_icon "local_shipping" %> <%= t("general_receipts.pass_title") %></h1>
     <p><%= @receipt.cargo_manifest.client.name %> · <%= @pass.operator_name %> · <%= @pass.plate %></p>
+    <%= imo_badge(@receipt.cargo_manifest) %>
     <% stage = @pass.entered_at? ? "exit" : "entry" %>
     <h2 class="font-semibold"><%= t("general_receipts.photos_#{stage}") %></h2>
     <%= form_with url: photos_general_cargo_receipt_path(@receipt), multipart: true, class: "flex flex-wrap gap-3" do |f| %>

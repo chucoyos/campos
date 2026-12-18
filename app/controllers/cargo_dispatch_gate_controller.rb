@@ -25,7 +25,17 @@ class CargoDispatchGateController < ApplicationController
     @pass = CargoDispatchPass.find(params[:id])
     return redirect_to gate_path, alert: t("cargo_dispatch.errors.pass_unusable") unless @pass.usable?
     if @pass.entered_at? && !@pass.exit_scanned_at?
-      redirect_to gate_path, alert: t("cargo_dispatch.errors.exit_scan_required")
+      return redirect_to gate_path, alert: t("cargo_dispatch.errors.exit_scan_required")
+    end
+    @allocations = @pass.cargo_dispatch_trip.allocations
+    @allocations = if @pass.entered_at?
+      @allocations.where(status: "confirmed").where("loaded_quantity > 0")
+    else
+      @allocations.where(status: "reserved")
+    end
+    @allocations = @allocations.includes(cargo_item: [ :cargo_packaging, :cargo_manifest ])
+    if @pass.cargo_dispatch_trip.origin_type == "mbl"
+      @allocations = @allocations.includes(cargo_item: { cargo_manifest: :container })
     end
   end
 

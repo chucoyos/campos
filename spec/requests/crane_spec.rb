@@ -108,6 +108,14 @@ RSpec.describe "Grúa", type: :request do
     expect(response.body).to include(order.container.number, order.to_yard_slot.code, vehicle.plate, vehicle.operator_name, "Sencillo", "turbo-cable-stream-source")
   end
 
+  it "identifica los contenedores IMO en la orden de grúa" do
+    order.container.update!(imo: true)
+    sign_in crane_user
+    get crane_path
+    card = Nokogiri::HTML(response.body).at_css("#work_order_#{order.id}")
+    expect(card.text).to include(order.container.number, "IMO")
+  end
+
   it "muestra el estado vacío" do
     order.cancelar!
     sign_in crane_user

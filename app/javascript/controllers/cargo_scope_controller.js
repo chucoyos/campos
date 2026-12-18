@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 // Alterna entre carga general y contenedor, y filtra los contenedores por cliente.
 export default class extends Controller {
-  static targets = [ "scope", "containerField", "container", "client" ]
+  static targets = [ "scope", "containerField", "container", "client", "generalImo" ]
 
   connect() {
     this.toggle()
@@ -11,6 +11,8 @@ export default class extends Controller {
   toggle() {
     const withContainer = this.scopeTargets.find((radio) => radio.checked)?.value === "container"
     this.containerFieldTarget.hidden = !withContainer
+    this.generalImoTarget.hidden = withContainer
+    this.generalImoTarget.querySelectorAll("input").forEach((input) => { input.disabled = withContainer })
     this.containerTarget.required = withContainer
     if (!withContainer) this.containerTarget.value = ""
     this.filter()

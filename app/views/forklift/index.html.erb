@@ -15,6 +15,7 @@
       <article class="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <% pass = receipt.passes.find(&:active?) %>
         <h3 class="font-semibold"><%= t("general_receipts.number", number: receipt.id) %> · <%= receipt.cargo_manifest.client.name %></h3>
+        <%= imo_badge(receipt.cargo_manifest) %>
         <% if pass %><p><%= pass.operator_name %> · <%= pass.plate %></p><% end %>
         <p class="text-sm text-slate-600"><%= t("forklift.index.progress", stored: receipt.cargo_manifest.cargo_items.count(&:stored?), total: receipt.cargo_manifest.cargo_items.size) %></p>
         <% receipt.cargo_manifest.cargo_items.select(&:captured?).each do |item| %>
@@ -48,6 +49,7 @@
           <% item = allocation.cargo_item %>
           <div class="space-y-2 rounded-2xl bg-slate-50 p-3">
             <p><%= item.identifier_label %> · <%= item.description %> · <%= item.cargo_packaging.name %> · <%= item.location_label %></p>
+            <%= imo_badge(item) %>
             <p class="text-sm text-slate-600"><%= t("cargo_dispatch.ui.reserved_quantity", count: allocation.reserved_quantity) %> · <%= allocation.reported_at? ? t("cargo_dispatch.ui.reported_quantity", count: allocation.reported_quantity) : t("cargo_dispatch.ui.not_reported") %></p>
             <%= form_with url: report_cargo_dispatch_path(trip), class: "flex flex-wrap gap-2" do %>
               <%= hidden_field_tag :allocation_id, allocation.id %>
@@ -87,6 +89,7 @@
       <p class="text-sm font-medium text-violet-800"><%= t(".in_hand") %></p>
       <div>
         <p class="text-xl font-bold text-slate-900"><%= @item.description %> <span class="font-mono text-base font-semibold text-violet-800"><%= @item.identifier_label %></span></p>
+        <%= imo_badge(@item) %>
         <p class="text-sm text-slate-600"><%= @item.cargo_packaging.name %> · <%= @item.cargo_manifest.container&.number || t("cargo_manifests.show.general_cargo") %><%= " · #{@item.location_label}" if @item.warehouse_slot_id %></p>
       </div>
       <p class="font-semibold text-slate-900"><%= t(".scan_slot") %></p>
@@ -154,6 +157,7 @@
         <% container = deconsolidation.container %>
         <div class="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
           <p class="font-semibold text-slate-900"><%= container.number %> <span class="font-normal text-slate-500">· <%= container.master_bl&.number %></span></p>
+          <%= imo_badge(container) %>
           <p class="mb-3 text-sm text-slate-600"><%= t(".progress", stored: deconsolidation.stored_count, total: deconsolidation.total_count) %></p>
           <ul class="space-y-2">
             <% @pending.fetch(container, []).each do |item| %>

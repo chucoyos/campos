@@ -88,6 +88,25 @@ RSpec.describe "Ingreso de carga general", type: :request do
     expect(receipt.events.pluck(:event)).to include("entered", "discrepancy_reported", "item_adjusted", "adjustment_confirmed", "confirmed", "exit_scanned", "exited")
   end
 
+  context "con carga general IMO" do
+    let(:manifest) { create(:cargo_manifest, client: client, general_imo: true) }
+
+    it "la identifica en garita, montacargas y bodega" do
+      pass = issue
+      sign_in security
+      get general_receipt_gate_path(pass)
+      expect(response.body).to include("IMO")
+      post complete_general_receipt_gate_path(pass)
+
+      sign_in operator
+      get forklift_path
+      expect(response.body).to include("IMO", first_item.description)
+      first_item.store_at!(slot, "A", operator)
+      get warehouse_slot_path(slot)
+      expect(response.body).to include("IMO", first_item.description)
+    end
+  end
+
   it "keeps removed pending items in the audit and does not permit an empty receipt" do
     pass = issue
     receipt = pass.general_cargo_receipt

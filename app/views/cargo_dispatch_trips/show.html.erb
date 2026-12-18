@@ -65,6 +65,7 @@
     <% @allocations.each do |allocation| %>
       <div class="rounded-xl bg-slate-50 p-3">
         <%= allocation.cargo_item.description %> · <%= allocation.cargo_item.cargo_packaging.name %> · <%= allocation.cargo_item.identifier_label %>
+        <%= imo_badge(allocation.cargo_item) %>
         · <%= t("cargo_dispatch.ui.reserved_quantity", count: allocation.reserved_quantity) %>
         · <%= allocation.reported_at? ? t("cargo_dispatch.ui.reported_quantity", count: allocation.reported_quantity) : t("cargo_dispatch.ui.not_reported") %>
       </div>
@@ -91,7 +92,7 @@
           <%= label_tag :cargo_item_id, t("cargo_dispatch.ui.item") %>
           <%= select_tag :cargo_item_id, options_for_select(@items.map { |item|
             weight = item.weight_kg ? " · #{number_with_precision(item.weight_kg, precision: 3)} kg" : ""
-            [ "#{t('cargo_dispatch.ui.origins.general')} · #{item.identifier_label} · #{item.description} · #{item.cargo_packaging.name}#{weight} · #{item.location_label} · #{t('cargo_dispatch.ui.available', count: available_quantity(item))}", item.id ]
+            [ "#{t('cargo_dispatch.ui.origins.general')} · #{item.identifier_label} · #{item.description} · #{item.cargo_packaging.name}#{weight}#{" · #{t('imo.badge')}" if item.imo?} · #{item.location_label} · #{t('cargo_dispatch.ui.available', count: available_quantity(item))}", item.id ]
           }), class: "min-h-12 rounded-lg border border-slate-300 px-3" %>
         <% end %>
         <%= label_tag :quantity, t("cargo_dispatch.ui.quantity") %>

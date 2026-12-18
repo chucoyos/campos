@@ -8,11 +8,12 @@ RSpec.describe "Initial container capture", type: :request do
 
   it "records a standalone container and its audited storage date without movements" do
     post containers_path, params: {
-      container: { number: "ABCD1234567", size: 20, container_type: "standard", category: "imp", client_id: client.id, status: "lleno" },
+      container: { number: "ABCD1234567", size: 20, container_type: "standard", category: "imp", client_id: client.id, status: "lleno", imo: "1" },
       initial_inventory: "1", initial_status: "lleno", initial_yard_slot_id: slot.id, initial_received_on: "2025-01-02"
     }
 
     container = Container.find_by!(number: "ABCD1234567")
+    expect(container).to be_imo
     expect(container.current_yard_slot).to eq(slot)
     expect(container.yard_storage_start_override.started_on).to eq(Date.new(2025, 1, 2))
     expect(InitialInventorySnapshot.find_by!(record: container).source_date).to eq(Date.new(2025, 1, 2))

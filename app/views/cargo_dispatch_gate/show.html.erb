@@ -3,6 +3,9 @@
   <section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6">
     <p><%= t("cargo_dispatch.ui.trip_number", number: @pass.cargo_dispatch_trip_id) %></p>
     <p><%= @pass.cargo_dispatch_trip.carrier&.name || @pass.cargo_dispatch_trip.transport_name %> · <%= @pass.operator_name %> · <%= @pass.plate %></p>
+    <% @allocations.each do |allocation| %>
+      <p><%= allocation.cargo_item.description %> · <%= allocation.cargo_item.cargo_packaging.name %> <%= imo_badge(allocation.cargo_item) %></p>
+    <% end %>
     <%= button_to @pass.entered_at? ? t("cargo_dispatch.ui.confirm_exit") : t("cargo_dispatch.ui.confirm_entry"), complete_cargo_gate_movement_path(@pass), class: "min-h-12 rounded-full bg-indigo-600 px-6 text-white hover:bg-indigo-700" %>
   </section>
 </div>

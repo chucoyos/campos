@@ -21,6 +21,35 @@ RSpec.describe "Cargo capture models", type: :model do
   end
 
   describe CargoManifest do
+    it "inherits IMO dynamically from the container for confirmed cargo" do
+      container = create(:container, :with_master_bl)
+      manifest = create(:cargo_manifest, container: container, client: container.master_bl.client)
+      item = create(:cargo_item, cargo_manifest: manifest)
+      manifest.confirm_by!(create(:user, :admin))
+      expect(item.reload).not_to be_imo
+      manifest.container.update!(imo: true)
+      expect(item.reload).to be_imo
+      manifest.container.update!(imo: false)
+      expect(item.reload).not_to be_imo
+    end
+
+    it "uses a general manifest's flag and clears it when a container is assigned" do
+      manifest = create(:cargo_manifest, general_imo: true)
+      item = create(:cargo_item, cargo_manifest: manifest)
+      expect(item).to be_imo
+      container = create(:container, :with_master_bl, master_bl: create(:master_bl, client: manifest.client))
+      manifest.update!(container: container)
+      expect(manifest.reload.general_imo?).to be false
+      expect(item.reload).not_to be_imo
+      expect(manifest.update(general_imo: true)).to be false
+    end
+
+    it "rejects a general IMO flag submitted for a container manifest" do
+      manifest = build(:cargo_manifest, :with_container, general_imo: true)
+      expect(manifest).not_to be_valid
+      expect(manifest.errors[:general_imo]).to be_present
+    end
+
     describe "state machine" do
       let(:user) { create(:user, :admin) }
       let(:manifest) { create(:cargo_manifest) }

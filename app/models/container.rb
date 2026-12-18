@@ -65,6 +65,7 @@ class Container < ApplicationRecord
   validate :photos_are_valid_images
 
   before_validation :start_at_activo, on: :create, if: :with_master_bl?
+  after_update_commit :broadcast_imo_change, if: :saved_change_to_imo?
 
   aasm column: :status, whiny_persistence: true do
     state :activo, initial: true
@@ -149,6 +150,11 @@ class Container < ApplicationRecord
   end
 
   private
+
+  def broadcast_imo_change
+    Turbo::StreamsChannel.broadcast_refresh_to(WorkOrder::STREAM)
+    Turbo::StreamsChannel.broadcast_refresh_to(CargoDispatchTrip::STREAM)
+  end
 
   def photos_are_valid_images
     PHOTO_SECTIONS.each do |section|

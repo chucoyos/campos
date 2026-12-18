@@ -8,6 +8,7 @@
     <div>
       <p class="text-sm font-semibold <%= phase == "ready" ? "text-emerald-900" : "text-amber-900" %>"><%= t("crane.movement_plan.#{plan.movement_type}.#{phase}") %></p>
       <h3 class="mt-1 text-xl font-bold text-slate-900"><%= plan.container.number %></h3>
+      <%= imo_badge(plan.container) %>
       <p class="mt-1 text-sm text-slate-700">
         <% if plan.movement_pass&.vehicle("principal") %>
           <%= t("crane.movement_plan.details", plate: plan.movement_pass.vehicle("principal").plate, count: completed_rehandles.size) %>

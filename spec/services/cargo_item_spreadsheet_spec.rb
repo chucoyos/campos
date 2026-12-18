@@ -11,7 +11,7 @@ RSpec.describe CargoItemSpreadsheet do
     book = Roo::Excelx.new(file.path)
 
     expect(book.sheets).to eq([ "Mercancías", "Catálogo de embalajes", "Instrucciones" ])
-    expect(book.sheet("Mercancías").row(1)).to eq([ "Embalaje", "Descripción de la mercancía", "Cantidad", "Peso (kg)", "Identificador de origen", "Generar etiqueta QR" ])
+    expect(book.sheet("Mercancías").row(1)).to eq([ "Embalaje", "Descripción de la mercancía", "Cantidad", "Peso (kg)", "Identificador de origen", "Generar etiqueta QR", "IMO" ])
     expect(book.sheet("Catálogo de embalajes").column(1).drop(1)).to contain_exactly("Caja", "Rollo")
   end
 

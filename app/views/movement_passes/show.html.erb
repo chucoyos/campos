@@ -8,6 +8,7 @@
       <div>
         <p class="text-sm font-medium uppercase tracking-wide text-indigo-600"><%= t("movement_passes.types.#{@pass.movement_type}") %></p>
         <h1 class="font-mono text-3xl font-bold text-slate-900"><%= @pass.container.number %></h1>
+        <%= imo_badge(@pass.container) %>
         <p class="text-sm text-slate-500">
           <%= @pass.container.size %>'
           <% if @pass.container.master_bl %>· <%= @pass.container.master_bl.number %><% end %>

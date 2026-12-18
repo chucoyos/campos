@@ -11,7 +11,8 @@ class CargoDispatchTripsController < ApplicationController
   def show
     load_trip
     authorize @trip
-    @allocations = @trip.allocations.includes(cargo_item: :cargo_packaging).order(:id)
+    @allocations = @trip.allocations.includes(cargo_item: [ :cargo_packaging, :cargo_manifest ]).order(:id)
+    @allocations = @allocations.includes(cargo_item: { cargo_manifest: :container }) if @trip.origin_type == "mbl"
     if @trip.exit_evidence_enabled? && @trip.completed?
       @exit_pass = @trip.passes.find_by!(status: "completed")
       @exit_photo_count = @trip.exit_photos_attachments.count
@@ -31,7 +32,7 @@ class CargoDispatchTripsController < ApplicationController
       @items = if @trip.origin_type == "mbl"
         items.where.not(cargo_manifests: { container_id: nil }).order(:id).to_a
       else
-        items.where(cargo_manifests: { container_id: nil }).includes(:cargo_packaging, :warehouse_slot).order(:id).to_a
+        items.where(cargo_manifests: { container_id: nil }).includes(:cargo_packaging, :warehouse_slot, :cargo_manifest).order(:id).to_a
       end
       totals = CargoDispatchAllocation.where(cargo_item_id: @items.map(&:id))
       @reserved = totals.where(status: "reserved").group(:cargo_item_id).sum(:reserved_quantity)

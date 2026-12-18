@@ -5,7 +5,11 @@ class ForkliftController < ApplicationController
     @general_receipts = GeneralCargoReceipt.in_yard.includes(:cargo_manifest, :passes, :discrepancies,
       cargo_manifest: [ :client, { cargo_items: :cargo_packaging } ]).order(:id)
     @dispatch_trips = CargoDispatchTrip.where(status: "in_yard").includes(:carrier, :passes,
-      allocations: { cargo_item: [ :cargo_packaging, :warehouse_slot ] }).order(:id)
+      allocations: { cargo_item: [ :cargo_packaging, :warehouse_slot, :cargo_manifest ] }).order(:id).to_a
+    mbl_items = @dispatch_trips.select { |trip| trip.origin_type == "mbl" }.flat_map do |trip|
+      trip.allocations.select { |allocation| allocation.status == "reserved" }.map(&:cargo_item)
+    end
+    ActiveRecord::Associations::Preloader.new(records: mbl_items, associations: { cargo_manifest: :container }).call
     @item = movable_items.find_by(id: params[:item_id]) if params[:item_id].present?
     @slot_codes = WarehouseSlot.enabled.order(:code).pluck(:code) if @item
     @deconsolidations = Deconsolidation.where(status: "desconsolidando").includes(container: :master_bl).order(:id)

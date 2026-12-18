@@ -28,6 +28,7 @@
                     allocated_instruction_ids: @allocated_instructions_by_item.fetch(item.id, []).map(&:cargo_dispatch_instruction_id).join(",") } %>
             <span class="min-w-0">
               <span class="block font-semibold text-slate-900"><%= item.identifier_label %> · <%= item.description %> · <%= item.cargo_packaging.name %></span>
+              <%= imo_badge(item) %>
               <span class="block"><%= item.cargo_manifest.container.number %> · <%= item.location_label %> · <%= t("cargo_dispatch.ui.available", count: available_quantity(item)) %>
                 <% if item.weight_kg %> · <%= number_with_precision(item.weight_kg, precision: 3) %> kg <% end %></span>
               <span hidden data-dispatch-reservation-target="incompatible" class="font-medium text-amber-800"><%= t("cargo_dispatch.ui.incompatible_item") %></span>

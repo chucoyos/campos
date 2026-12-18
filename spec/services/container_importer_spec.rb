@@ -24,6 +24,16 @@ RSpec.describe ContainerImporter do
     expect(import([ [ "MSKU1234567", 20, "HQ", "Imp" ], [ nil, nil, nil, nil ] ].reverse).created).to eq(1)
   end
 
+  it "imports IMO and rejects invalid values without creating any container" do
+    result = import([ [ "MSKU1234567", 20, "DC", "Imp", "Sí" ], [ "TGHU7654321", 40, "HC", "Exp", "quizás" ] ])
+    expect(result).not_to be_success
+    expect(result.errors.first).to include("Fila 3", "IMO")
+    expect(master_bl.containers.count).to eq(0)
+
+    expect(import([ [ "MSKU1234567", 20, "DC", "Imp", "Sí" ], [ "TGHU7654321", 40, "HC", "Exp" ] ])).to be_success
+    expect(master_bl.containers.order(:number).pluck(:imo)).to eq([ true, false ])
+  end
+
   it "saves nothing and reports every invalid row" do
     result = import([ [ "MSKU1234567", 20, "HQ", "Imp" ], [ "BAD", 20, "HQ", "Exp" ], [ "TGHU7654321", 30, "HQ", "N/A" ], [ "ABCD1234567", 20, "otro", "Imp" ] ])
 

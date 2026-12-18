@@ -528,7 +528,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
 
   it "allows an assigned carrier to pick up a roll from an MBL by target weight" do
     master_bl = create(:master_bl, client: client)
-    container = create(:container, :with_master_bl, master_bl: master_bl)
+    container = create(:container, :with_master_bl, master_bl: master_bl, imo: true)
     manifest = create(:cargo_manifest, client: client, container: container)
     roll = create(:cargo_item, cargo_manifest: manifest, weight_kg: 800, generate_qr: true)
     manifest.confirm_by!(admin)
@@ -542,7 +542,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
 
     sign_in admin
     get cargo_dispatch_trip_path(trip)
-    expect(response.body).to include(master_bl.number, container.number, "800,000", "Preferidos: #{container.number}")
+    expect(response.body).to include(master_bl.number, container.number, "800,000", "Preferidos: #{container.number}", "IMO")
     post reserve_cargo_dispatch_trip_path(trip), params: { instruction_id: instruction.id, cargo_item_id: roll.id, quantity: 1 }
     get cargo_dispatch_trip_path(trip)
     expect(response.body).to include("750,000", "800,000", "50,000")
@@ -557,8 +557,12 @@ RSpec.describe "Despacho de mercancía", type: :request do
 
     sign_in security
     get cargo_gate_pass_path(pass.token)
+    follow_redirect!
+    expect(response.body).to include("IMO")
     post complete_cargo_gate_movement_path(pass)
     sign_in operator
+    get forklift_path
+    expect(response.body).to include("IMO", roll.description)
     post report_cargo_dispatch_path(trip), params: { code: roll.qr_token, quantity: 1 }
     sign_in admin
     patch confirm_loading_cargo_dispatch_trip_path(trip)

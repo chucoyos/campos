@@ -15,6 +15,29 @@ RSpec.describe "Cargo capture", type: :request do
       expect(CargoManifest.last).to have_attributes(client: client, container: nil)
     end
 
+    it "captures IMO for general cargo and displays it on its items" do
+      post cargo_manifests_path, params: { cargo_manifest: { client_id: client.id, container_id: "", general_imo: "1" } }
+      manifest = CargoManifest.last
+      expect(manifest).to be_imo
+      create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging)
+      get cargo_manifest_path(manifest)
+      expect(response.body).to include("IMO", "Declarado para la carga general")
+    end
+
+    it "does not allow modifying IMO on a confirmed general manifest" do
+      manifest = create(:cargo_manifest, :confirmed, client: client)
+      patch cargo_manifest_path(manifest), params: { cargo_manifest: { general_imo: "1" } }
+      expect(manifest.reload).not_to be_imo
+    end
+
+    it "rejects a conflicting IMO value on a container manifest" do
+      container = create(:container, :with_master_bl, master_bl: create(:master_bl, client: client))
+      expect do
+        post cargo_manifests_path, params: { cargo_manifest: { client_id: client.id, container_id: container.id, general_imo: "1" } }
+      end.not_to change(CargoManifest, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
     it "creates a roll with optional source identifier and QR" do
       manifest = create(:cargo_manifest, client: client)
 

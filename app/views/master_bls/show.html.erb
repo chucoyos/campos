@@ -162,6 +162,7 @@
           <li class="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 p-3">
             <div class="min-w-0">
               <%= link_to container.number, container_path(container), class: "block truncate font-medium text-indigo-600 hover:underline" %>
+              <%= imo_badge(container) %>
               <p class="text-xs text-slate-500"><%= t("containers.sizes.#{container.size}") %> · <%= t("containers.types.#{container.container_type}") %> · <%= t("containers.categories.#{container.category || 'not_assigned'}") %></p>
             </div>
             <%= render "containers/status", container: container %>
@@ -183,7 +184,7 @@
           <tbody class="divide-y divide-slate-100">
             <% @containers.each do |container| %>
               <tr class="transition-colors hover:bg-slate-50">
-                <td class="p-3 font-medium"><%= link_to container.number, container_path(container), class: "text-indigo-600 hover:underline" %></td>
+                <td class="p-3 font-medium"><%= link_to container.number, container_path(container), class: "text-indigo-600 hover:underline" %> <%= imo_badge(container) %></td>
                 <td class="p-3 text-slate-600"><%= t("containers.sizes.#{container.size}") %></td>
                 <td class="p-3 text-slate-600"><%= t("containers.types.#{container.container_type}") %></td>
                 <td class="p-3 text-slate-600"><%= t("containers.categories.#{container.category || 'not_assigned'}") %></td>

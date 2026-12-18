@@ -11,6 +11,7 @@
       <div>
         <h1 class="text-2xl font-bold text-slate-900"><%= @container.number %></h1>
         <%= render "status", container: @container %>
+        <%= imo_badge(@container) %>
         <% if @container.closed? %>
           <span class="ml-1 inline-flex items-center gap-1 rounded-lg bg-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700"><%= material_icon "lock", classes: "!text-base" %> <%= t("containers.show.cycle_closed", date: l(@container.closed_at, format: :short)) %></span>
         <% end %>
@@ -21,6 +22,10 @@
     </div>
 
     <dl class="grid gap-4 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
+      <div>
+        <dt class="text-slate-500"><%= t("imo.label") %></dt>
+        <dd class="font-medium text-slate-800"><%= t(@container.imo? ? "imo.yes" : "imo.no") %></dd>
+      </div>
       <div>
         <dt class="text-slate-500"><%= Container.human_attribute_name(:size) %></dt>
         <dd class="font-medium text-slate-800"><%= t("containers.sizes.#{@container.size}") %></dd>

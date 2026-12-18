@@ -41,6 +41,13 @@
       <% end %>
     </select>
     <p class="mt-1 text-sm text-slate-500"><%= t(".container_hint") %></p>
+    <p class="mt-1 text-sm text-slate-500"><%= t("imo.inherited_hint") %></p>
+  </div>
+  <div data-cargo-scope-target="generalImo" <%= "hidden" if with_container %>>
+    <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-amber-50 p-4 text-amber-900">
+      <%= f.check_box :general_imo, class: "h-5 w-5" %>
+      <span><%= t("imo.general_option") %></span>
+    </label>
   </div>
   <div class="flex flex-wrap gap-3">
     <%= f.button class: "flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-indigo-600 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-indigo-700 active:scale-95" do %>

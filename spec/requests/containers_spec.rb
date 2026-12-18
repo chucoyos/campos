@@ -43,6 +43,16 @@ RSpec.describe "Containers", type: :request do
       expect(response.body).not_to include(I18n.t("cargo_manifests.show.items_title"))
     end
 
+    it "captures and displays IMO for standalone and MBL containers" do
+      post containers_path, params: { container: { number: "MSKU1234567", size: 20, container_type: "standard", category: "imp", status: "lleno", client_id: client.id, imo: "1" } }
+      expect(Container.last).to be_imo
+      get container_path(Container.last)
+      expect(response.body).to include("IMO")
+
+      post containers_path, params: { container: { number: "MSKU7654321", size: 20, container_type: "standard", category: "imp", master_bl_id: master_bl.id, imo: "1" } }
+      expect(Container.last).to be_imo
+    end
+
     it "creates a record linked to an MBL as activo" do
       post containers_path, params: { container: { number: "MSKU7654321", size: 20, container_type: "standard", category: "imp", status: "vacio", master_bl_id: master_bl.id } }
       expect(Container.last).to have_attributes(master_bl: master_bl, status: "activo", category: "imp")

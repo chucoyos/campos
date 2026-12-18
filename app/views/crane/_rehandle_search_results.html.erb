@@ -8,7 +8,7 @@
       <% containers.each do |container| %>
         <li class="flex flex-wrap items-center justify-between gap-3 p-3">
           <div>
-            <p class="font-semibold text-slate-900"><%= container.number %></p>
+            <p class="font-semibold text-slate-900"><%= container.number %> <%= imo_badge(container) %></p>
             <p class="text-sm text-slate-600"><%= container.current_yard_slot.code %> · <%= t("containers.sizes.#{container.size}") %></p>
           </div>
           <%= link_to new_crane_rehandle_path(container_id: container.id),

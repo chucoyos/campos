@@ -9,6 +9,7 @@
         <h1 class="flex items-center gap-2 text-2xl font-bold text-slate-900"><span class="text-sky-800"><%= manifest_icon(@cargo_manifest) %></span> <%= @cargo_manifest.container&.number || t(".general_cargo") %></h1>
         <p class="mt-1 text-slate-600"><%= @cargo_manifest.client.name %></p>
         <p class="mt-2 text-sm text-slate-500"><%= t("cargo_manifests.statuses.#{@cargo_manifest.status}") %></p>
+        <p class="mt-2 text-sm text-slate-600"><%= t("imo.label") %>: <%= t(@cargo_manifest.imo? ? "imo.yes" : "imo.no") %> · <%= t(@cargo_manifest.general_cargo? ? "imo.general_source" : "imo.container_source") %> <%= imo_badge(@cargo_manifest) %></p>
       </div>
       <%= render "shared/initial_inventory_snapshot", snapshot: (current_user.admin? ? @cargo_manifest.initial_inventory_snapshot : nil) %>
       <% if policy(@cargo_manifest).update? %>

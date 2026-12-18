@@ -9,6 +9,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold text-slate-900"><%= container.number %></h1>
+        <%= imo_badge(container) %>
         <p class="text-sm text-slate-600"><%= container.master_bl&.number %> · <%= container.current_yard_slot&.code || t(".no_slot") %></p>
       </div>
       <%= render "deconsolidations/status", deconsolidation: @deconsolidation %>

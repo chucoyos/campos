@@ -22,6 +22,35 @@ RSpec.describe CargoItemImporter do
     expect(manifest.cargo_items.pluck(:quantity)).to contain_exactly(1, 10)
   end
 
+  it "validates IMO against the manifest and rolls back mismatches" do
+    manifest.update!(general_imo: true)
+    result = import_rows([
+      [ roll.code, "Rollo acero", 1, 840, nil, "No", "Sí" ],
+      [ box.code, "Repuestos", 10, nil, nil, "No", "No" ]
+    ])
+    expect(result).not_to be_success
+    expect(result.errors.first).to include("Fila 3", "IMO")
+    expect(manifest.cargo_items.reload).to be_empty
+
+    expect(import_rows([ [ roll.code, "Rollo acero", 1, 840, nil, "No", "Sí" ] ])).to be_success
+    expect(manifest.cargo_items.first).to be_imo
+  end
+
+  it "rejects invalid IMO values instead of treating them as false" do
+    result = import_rows([ [ roll.code, "Rollo", 1, 840, nil, "No", "quizás" ] ])
+    expect(result).not_to be_success
+    expect(result.errors.first).to include("IMO")
+    expect(manifest.cargo_items.reload).to be_empty
+  end
+
+  it "treats a native false cell as an IMO value rather than a blank" do
+    manifest.update!(general_imo: true)
+    result = import_rows([ [ roll.code, "Rollo", 1, 840, nil, "No", false ] ])
+    expect(result).not_to be_success
+    expect(result.errors.first).to include("IMO")
+    expect(manifest.cargo_items.reload).to be_empty
+  end
+
   it "does not import partial data if one row is invalid" do
     result = import_rows([
       [ roll.code, "Rollo acero", 1, 840, nil, "No" ],

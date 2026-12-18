@@ -3,6 +3,14 @@ module ApplicationHelper
     tag.span(name, class: [ "material-symbols-outlined", classes ], aria: { hidden: true })
   end
 
+  def imo_badge(record)
+    return unless record.imo?
+
+    tag.span(class: "inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900") do
+      safe_join([ material_icon("warning", classes: "!text-base"), t("imo.badge") ], " ")
+    end
+  end
+
   # Ruta del listado sin el filtro indicado; solo conserva filtros conocidos y per_page.
   def filter_removal_path(removed_name)
     allowed = filter_fields.map { |field| field[:name] }

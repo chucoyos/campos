@@ -38,6 +38,13 @@ RSpec.describe "Patio", type: :request do
     expect(response.body).to include("Ocupada · contenedor")
   end
 
+  it "includes the IMO condition in the map data" do
+    sign_in create(:user, :admin)
+    create(:container, current_yard_slot: slot, imo: true)
+    get yard_path
+    expect(response.body).to include("&quot;imo&quot;:true")
+  end
+
   it "incluye el color del cliente en los datos del mapa 3D" do
     sign_in create(:user, :admin)
     colored = create(:client, container_color: "#0ea5e9")

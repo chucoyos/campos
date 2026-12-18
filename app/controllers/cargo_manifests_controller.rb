@@ -139,7 +139,7 @@ class CargoManifestsController < ApplicationController
   end
 
   def cargo_manifest_params
-    permitted = %i[container_id]
+    permitted = %i[container_id general_imo]
     permitted << :client_id if current_user.admin? || current_user.seguridad?
     params.expect(cargo_manifest: permitted)
   end

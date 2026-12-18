@@ -3,6 +3,7 @@
   <section class="space-y-3 rounded-3xl bg-white p-6 shadow-sm">
     <h1 class="flex items-center gap-2 text-2xl font-bold"><%= material_icon "inventory_2" %> <%= t("general_receipts.title") %></h1>
     <p><%= t("general_receipts.number", number: @receipt.id) %> · <%= @receipt.cargo_manifest.client.name %></p>
+    <%= imo_badge(@receipt.cargo_manifest) %>
     <p class="font-semibold text-indigo-700"><%= t("general_receipts.statuses.#{@receipt.status}") %></p>
     <%= link_to t("cargo_manifests.index.title"), cargo_manifest_path(@receipt.cargo_manifest), class: "inline-flex min-h-12 items-center text-indigo-700" %>
     <% @receipt.passes.order(:id).each do |pass| %>

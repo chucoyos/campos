@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -225,6 +225,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000000) do
     t.boolean "general_receipt_required", default: true, null: false
     t.boolean "initial_inventory", default: false, null: false
     t.datetime "initial_inventory_completed_at"
+    t.boolean "general_imo", default: false, null: false
     t.index ["client_id"], name: "index_cargo_manifests_on_client_id"
     t.index ["container_id"], name: "index_cargo_manifests_on_container_id", unique: true, where: "(container_id IS NOT NULL)"
     t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'confirmed'::character varying]::text[])", name: "cargo_manifests_status_valid"
@@ -438,6 +439,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000000) do
     t.bigint "current_yard_slot_id"
     t.datetime "closed_at"
     t.string "category"
+    t.boolean "imo", default: false, null: false
     t.index ["client_id"], name: "index_containers_on_client_id"
     t.index ["current_yard_slot_id"], name: "index_containers_on_current_yard_slot_id", unique: true, where: "(current_yard_slot_id IS NOT NULL)"
     t.index ["master_bl_id"], name: "index_containers_on_master_bl_id"

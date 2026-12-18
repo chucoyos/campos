@@ -42,7 +42,7 @@ class ContainerImporter
     return [] unless sheet.last_row
 
     (2..sheet.last_row).filter_map do |index|
-      values = sheet.row(index).first(4)
+      values = sheet.row(index).first(5)
       [ index, *values ] if values.any?(&:present?)
     end
   end
@@ -51,10 +51,13 @@ class ContainerImporter
     errors = []
 
     Container.transaction do
-      rows.each do |index, number, size, type, category|
+      rows.each do |index, number, size, type, category, imo_value|
+        imo = SpreadsheetBoolean.parse(imo_value)
         container = @master_bl.containers.build(number: number.to_s, size: parse_size(size), container_type: parse_type(type),
-                                                category: parse_category(category))
-        next if container.save
+                                                category: parse_category(category), imo: imo.nil? ? false : imo)
+        container.valid?
+        container.errors.add(:imo, :inclusion) if !SpreadsheetBoolean.blank?(imo_value) && imo.nil?
+        next if container.errors.empty? && container.save
 
         errors << I18n.t("container_import.errors.row", row: index, messages: container.errors.full_messages.to_sentence)
       end

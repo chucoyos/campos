@@ -3,9 +3,6 @@ require "roo"
 class CargoItemImporter
   MAX_ROWS = 2_000
   MAX_FILE_SIZE = 5.megabytes
-  TRUE_VALUES = %w[si sí yes true 1].freeze
-  FALSE_VALUES = %w[no false 0].freeze
-
   Result = Struct.new(:created, :errors, keyword_init: true) do
     def success? = errors.empty?
   end
@@ -50,22 +47,27 @@ class CargoItemImporter
     created = 0
 
     CargoItem.transaction(requires_new: true) do
-      rows.each do |row_number, packaging_value, description, quantity, weight_value, origin_identifier, qr_value|
+      rows.each do |row_number, packaging_value, description, quantity, weight_value, origin_identifier, qr_value, imo_value|
         packaging = find_packaging(packaging_value)
         weight = parse_decimal(weight_value)
-        qr_choice = I18n.transliterate(qr_value.to_s.strip.downcase)
+        qr_choice = SpreadsheetBoolean.parse(qr_value)
+        imo_choice = SpreadsheetBoolean.parse(imo_value)
         item = @cargo_manifest.cargo_items.build(
           cargo_packaging: packaging,
           description: description,
           quantity: parse_integer(quantity),
           weight_kg: weight,
           origin_identifier: origin_identifier,
-          generate_qr: TRUE_VALUES.include?(qr_choice)
+          generate_qr: qr_choice == true
         )
         item.valid?
         item.errors.add(:cargo_packaging, :blank) if packaging.nil? && item.errors[:cargo_packaging].empty?
         item.errors.add(:weight_kg, :not_a_number) if weight_value.present? && weight.nil?
-        item.errors.add(:generate_qr, :inclusion) if qr_value.present? && !TRUE_VALUES.include?(qr_choice) && !FALSE_VALUES.include?(qr_choice)
+        item.errors.add(:generate_qr, :inclusion) if !SpreadsheetBoolean.blank?(qr_value) && qr_choice.nil?
+        unless SpreadsheetBoolean.blank?(imo_value)
+          item.errors.add(:base, I18n.t("cargo_import.errors.imo_invalid")) if imo_choice.nil?
+          item.errors.add(:base, I18n.t("cargo_import.errors.imo_mismatch")) if !imo_choice.nil? && imo_choice != @cargo_manifest.imo?
+        end
 
         if item.errors.empty? && item.save(validate: false)
           created += 1

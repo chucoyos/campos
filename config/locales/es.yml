@@ -1121,6 +1121,16 @@ es:
       position: "Bloque %{block} · bahía %{bay} · fila %{row} · nivel %{level}"
       toggle: "Habilitar o deshabilitar %{code}"
       confirm_disable: "¿Deshabilitar la posición %{code}?"
+  imo:
+    label: "IMO"
+    badge: "IMO"
+    "yes": "Sí"
+    "no": "No"
+    container_option: "Contenedor IMO"
+    general_option: "Carga general IMO"
+    inherited_hint: "La mercancía hereda la condición IMO del contenedor."
+    general_source: "Declarado para la carga general"
+    container_source: "Heredado del contenedor"
   container_import:
     sheet: "Contenedores"
     instructions_sheet: "Instrucciones"
@@ -1130,6 +1140,7 @@ es:
       - "Tamaño: 20 o 40."
       - "Tipo: DC, HC, FR, RZ, OT o TK."
       - "Categoría: Imp, Exp, N/A o Empty."
+      - "IMO: Sí o No. Si se deja vacío, el contenedor se registra como No IMO."
       - "Los contenedores se crean con estado Activo y quedan asociados al MBL desde donde se carga el archivo."
       - "Si alguna fila tiene errores no se carga ninguna."
     errors:
@@ -1332,12 +1343,15 @@ es:
       - "Caja y otros embalajes agrupados: una fila por descripción con la cantidad total, sin peso por unidad."
       - "Identificador de origen: opcional, aplica a cualquier embalaje."
       - "Generar QR: Sí o No. Solo aplica a embalajes individuales con QR disponible."
+      - "IMO: opcional; si se indica Sí o No debe coincidir con la condición del contenedor o de la carga general. No modifica esa condición."
       - "Si alguna fila tiene errores no se carga ninguna."
     errors:
       no_file: "Selecciona un archivo Excel."
       invalid_file: "El archivo debe ser un Excel (.xlsx) válido de máximo 5 MB."
       empty: "El archivo no contiene mercancías."
       closed: "No se pueden importar mercancías porque el registro está confirmado."
+      imo_invalid: "IMO debe ser Sí o No."
+      imo_mismatch: "IMO no coincide con la condición del contenedor o de la carga general."
       too_many: "El archivo supera el máximo de %{max} filas."
       row: "Fila %{row}: %{messages}"
   clients:
@@ -2306,6 +2320,7 @@ es:
         levels: "Niveles"
         enabled: "Habilitado"
       cargo_manifest:
+        general_imo: "IMO de carga general"
         client: "Cliente"
         client_id: "Cliente"
         container: "Contenedor"
@@ -2341,6 +2356,7 @@ es:
         level: "Nivel"
         enabled: "Estado"
       container:
+        imo: "IMO"
         opening_photos: "Fotos de apertura"
         deconsolidation_photos: "Fotos de desconsolidación"
         empty_photos: "Fotos de vacío"

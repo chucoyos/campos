@@ -67,6 +67,7 @@ class CargoItem < ApplicationRecord
   validate :qr_available_for_packaging
 
   def individual? = cargo_packaging&.tracking_mode == "individual"
+  def imo? = cargo_manifest.imo?
 
   # Ubica o reubica la línea; el historial queda con el usuario y la fecha.
   def store_at!(slot, section, user)

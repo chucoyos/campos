@@ -8,6 +8,7 @@
     <div class="mt-5 rounded-2xl bg-slate-50 p-4">
       <p class="text-xs text-slate-500"><%= t(".container") %></p>
       <p class="mt-1 text-xl font-bold text-slate-900"><%= @container.number %></p>
+      <%= imo_badge(@container) %>
       <p class="mt-1 text-sm text-slate-600"><%= t(".origin") %>: <%= @container.current_yard_slot.code %></p>
     </div>
     <% if @destinations.any? %>
