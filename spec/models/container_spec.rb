@@ -7,7 +7,7 @@ RSpec.describe Container, type: :model do
   it { is_expected.to validate_presence_of(:number) }
   it { is_expected.to validate_inclusion_of(:size).in_array([ 20, 40 ]) }
   it { is_expected.to define_enum_for(:container_type).with_values(standard: "standard", hq: "hq", fr: "fr", rz: "rz", ot: "ot", tk: "tk").backed_by_column_of_type(:string) }
-  it { is_expected.to define_enum_for(:category).with_values(imp: "imp", exp: "exp", not_applicable: "n/a").backed_by_column_of_type(:string) }
+  it { is_expected.to define_enum_for(:category).with_values(imp: "imp", exp: "exp", not_applicable: "n/a", empty: "empty").backed_by_column_of_type(:string) }
 
   describe "category" do
     it "is required for new containers" do

@@ -130,7 +130,7 @@ RSpec.describe "MasterBls", type: :request do
     end
 
     it "imports containers from an Excel file" do
-      file = build_xlsx([ [ "MSKU1234567", 20, "Estándar", "Imp" ], [ "TGHU7654321", 40, "HQ", "Exp" ] ])
+      file = build_xlsx([ [ "MSKU1234567", 20, "DC", "Imp" ], [ "TGHU7654321", 40, "HC", "Exp" ] ])
       expect { post import_master_bl_path(record), params: { file: file } }.to change { record.containers.count }.by(2)
       expect(response).to redirect_to(master_bl_path(record))
       expect(flash[:notice]).to eq(I18n.t("flash.master_bls.import", count: 2))

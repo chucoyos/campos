@@ -1041,7 +1041,7 @@ es:
       "20": "20 pies"
       "40": "40 pies"
     types:
-      standard: "Estándar"
+      standard: "DC"
       hq: "HC"
       fr: "FR"
       rz: "RZ"
@@ -1051,6 +1051,7 @@ es:
       imp: "Imp"
       exp: "Exp"
       not_applicable: "N/A"
+      empty: "Empty"
       not_assigned: "Sin categoría"
     statuses:
       activo: "Activo"
@@ -1127,8 +1128,8 @@ es:
       - "Llena una fila por contenedor en la hoja Contenedores, empezando en la fila 2."
       - "Número: 4 letras y 7 números, por ejemplo MSKU1234567. No puede repetirse."
       - "Tamaño: 20 o 40."
-      - "Tipo: Estándar o HQ."
-      - "Categoría: Imp, Exp o N/A."
+      - "Tipo: DC, HC, FR, RZ, OT o TK."
+      - "Categoría: Imp, Exp, N/A o Empty."
       - "Los contenedores se crean con estado Activo y quedan asociados al MBL desde donde se carga el archivo."
       - "Si alguna fila tiene errores no se carga ninguna."
     errors:

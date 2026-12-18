@@ -5,8 +5,9 @@ require "roo"
 class ContainerImporter
   MAX_ROWS = 500
   MAX_FILE_SIZE = 2.megabytes
-  TYPE_ALIASES = { "standard" => "standard", "estandar" => "standard", "hc" => "hq", "hq" => "hq" }.freeze
-  CATEGORY_ALIASES = { "imp" => "imp", "exp" => "exp", "n/a" => "not_applicable", "not_applicable" => "not_applicable" }.freeze
+  TYPE_ALIASES = { "standard" => "standard", "estandar" => "standard", "dc" => "standard", "hc" => "hq", "hq" => "hq" }.freeze
+  CATEGORY_ALIASES = { "imp" => "imp", "exp" => "exp", "n/a" => "not_applicable", "not_applicable" => "not_applicable",
+                       "empty" => "empty" }.freeze
 
   Result = Struct.new(:created, :errors, keyword_init: true) do
     def success? = errors.empty?

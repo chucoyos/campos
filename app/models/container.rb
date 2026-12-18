@@ -49,7 +49,8 @@ class Container < ApplicationRecord
   enum :category, {
     imp: "imp",
     exp: "exp",
-    not_applicable: "n/a"
+    not_applicable: "n/a",
+    empty: "empty"
   }, validate: { allow_nil: true }
 
   normalizes :number, with: ->(number) { number.gsub(/[\s-]/, "").upcase }

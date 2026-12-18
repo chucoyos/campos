@@ -79,13 +79,13 @@ RSpec.describe "Containers", type: :request do
       expect(response.body).to include('name="container[client_id]"', 'name="container[status]"')
       expect(response.body).to include('name="container[category]"', 'required="required"')
       categories = Nokogiri::HTML(response.body).css('select[name="container[category]"] option').map { |option| option["value"] }.compact_blank
-      expect(categories).to eq(%w[imp exp not_applicable])
-      expect(response.body).to include("Imp", "Exp", "N/A")
+      expect(categories).to eq(%w[imp exp not_applicable empty])
+      expect(response.body).to include("Imp", "Exp", "N/A", "Empty")
       field_names = Nokogiri::HTML(response.body).css("input[name^='container['], select[name^='container[']").map { |field| field["name"] }
       expect(field_names.first(4)).to eq(%w[container[number] container[container_type] container[size] container[category]])
       types = Nokogiri::HTML(response.body).css('select[name="container[container_type]"] option').map { |option| option["value"] }
       expect(types).to eq(%w[standard hq fr rz ot tk])
-      expect(response.body).to include("Estándar", "HC", "FR", "RZ", "OT", "TK")
+      expect(response.body).to include("DC", "HC", "FR", "RZ", "OT", "TK")
     end
 
     it "creates each supported container type" do

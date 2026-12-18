@@ -22,7 +22,7 @@ La aplicación **Soluciones Campos** es una plataforma web logística diseñada 
 
 1. **Captura de MBL:**
    * El cliente o personal interno registra el MBL.
-   * Cada contenedor, tanto de MBL como de resguardo, requiere una categoría (`Imp`, `Exp` o `N/A`). Los registros anteriores pueden conservar la categoría vacía; la base de datos no impone esta validación.
+   * Cada contenedor, tanto de MBL como de resguardo, requiere una categoría (`Imp`, `Exp`, `N/A` o `Empty`). Los registros anteriores pueden conservar la categoría vacía; la base de datos no impone esta validación.
    * Carga masiva mediante plantilla de Excel con la relación de contenedores, su categoría y el desglose de carga (rollos o lingotes de acero).
 2. **Control de Acceso (EIR & QR):**
    * Emisión automática del PDF EIR con un código QR único.
