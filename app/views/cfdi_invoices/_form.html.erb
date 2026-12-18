@@ -20,9 +20,8 @@
     <div>
       <%= label_tag "cfdi_client", safe_join([ material_icon("person", classes: "text-sky-800"), t("cfdi_invoices.ui.client") ]),
           class: "mb-1 flex items-center gap-2 text-sm font-medium text-slate-700" %>
-      <%= select_tag "cfdi_invoice[client_id]", options_from_collection_for_select(@clients, :id, :name, @client_id),
-          include_blank: t("cfdi_invoices.ui.select"), id: "cfdi_client", required: true,
-          class: "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 transition-colors focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-200" %>
+      <%= render "shared/autocomplete_select", name: "cfdi_invoice[client_id]", id: "cfdi_client", required: true, icon: "business",
+          options: @clients.map { |client| [ client.name, client.id ] }, selected: @client_id, placeholder: t("cfdi_invoices.ui.select") %>
     </div>
     <%= render "line_editor" %>
     <template data-cfdi-form-target="template"><%= render "line_item", line: {}, index: "NEW_RECORD" %></template>

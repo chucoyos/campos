@@ -23,9 +23,10 @@
       <% if @clients %>
         <div>
           <%= f.label :client_id, Client.model_name.human, class: "mb-1 block text-sm font-medium text-slate-700" %>
-          <%= f.collection_select :client_id, @clients, :id, :name, { prompt: t("cargo_dispatch.ui.choose"), selected: @selected_client_id },
-                class: "min-h-12 w-full rounded-lg border border-slate-300 px-3",
-                required: true, data: { cargo_dispatch_request_target: "client", action: "change->cargo-dispatch-request#filterContainers" } %>
+          <%= render "shared/autocomplete_select", name: "cargo_dispatch_request[client_id]", id: "cargo_dispatch_request_client_id", required: true,
+                options: @clients.map { |client| [ client.name, client.id ] }, selected: @selected_client_id, icon: "business",
+                placeholder: t("cargo_dispatch.ui.choose"),
+                value_data: { cargo_dispatch_request_target: "client", action: "change->cargo-dispatch-request#filterContainers" } %>
         </div>
       <% end %>
       <div>

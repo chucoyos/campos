@@ -18,7 +18,8 @@
   <% if current_user.admin? %>
   <div>
     <%= f.label :client_id, class: "mb-1 block text-sm font-medium text-slate-700" %>
-    <%= f.collection_select :client_id, Client.order(:name), :id, :name, { prompt: t(".client_prompt") }, class: "w-full rounded-2xl border border-slate-200 bg-white p-3 focus:border-indigo-500 focus:outline-none" %>
+    <%= render "shared/autocomplete_select", name: "master_bl[client_id]", id: "master_bl_client_id", icon: "business",
+          options: Client.order(:name).pluck(:name, :id), selected: master_bl.client_id, placeholder: t(".client_prompt") %>
   </div>
   <% snapshot = master_bl.initial_inventory_snapshot unless master_bl.new_record? %>
     <fieldset class="space-y-3 rounded-2xl bg-sky-50 p-4">

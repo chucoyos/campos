@@ -136,7 +136,8 @@ RSpec.describe "Captura de proformas", type: :system do
       end
     end
     page.driver.browser.manage.window.resize_to(390, 844)
-    select client.name, from: "cfdi_client"
+    fill_in "cfdi_client", with: client.name
+    find("#cfdi_client").send_keys(:enter)
     select "Camión-piso", from: "service_editor"
     fill_in "quantity_editor", with: "3"
     fill_in "description_editor", with: "Maniobra camión"

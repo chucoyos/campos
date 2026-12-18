@@ -29,7 +29,8 @@
     </div>
     <div>
       <%= f.label :client_id, class: "mb-1 block text-sm font-medium text-slate-700" %>
-      <%= f.collection_select :client_id, Client.order(:name), :id, :name, { include_blank: t(".client_prompt") }, class: input %>
+      <%= render "shared/autocomplete_select", name: "yard_area[client_id]", id: "yard_area_client_id", icon: "business",
+            options: Client.order(:name).pluck(:name, :id), selected: f.object.client_id, placeholder: t(".client_prompt") %>
     </div>
   </div>
 

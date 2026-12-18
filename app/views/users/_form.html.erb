@@ -26,7 +26,8 @@
 
   <div data-role-link-target="field" data-roles="cliente transporte" class="hidden">
     <%= f.label :client_id, class: label %>
-    <%= f.collection_select :client_id, Client.order(:name), :id, :name, { include_blank: t(".no_link") }, class: input %>
+    <%= render "shared/autocomplete_select", name: "user[client_id]", id: "user_client_id", icon: "business",
+          options: Client.order(:name).pluck(:name, :id), selected: f.object.client_id, placeholder: t(".no_link") %>
   </div>
 
   <div data-role-link-target="field" data-roles="cliente transporte" class="hidden">

@@ -9,9 +9,9 @@
   <% if @clients %>
     <div>
       <%= f.label :client_id, class: "mb-1 block text-sm font-medium text-slate-700" %>
-      <%= f.collection_select :client_id, @clients, :id, :name, { prompt: t(".client_prompt") }, required: true,
-            data: { cargo_scope_target: "client", action: "change->cargo-scope#filter" },
-            class: "min-h-12 w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3" %>
+      <%= render "shared/autocomplete_select", name: "cargo_manifest[client_id]", id: "cargo_manifest_client_id", required: true, icon: "business",
+            options: @clients.map { |client| [ client.name, client.id ] }, selected: @cargo_manifest.client_id, placeholder: t(".client_prompt"),
+            value_data: { cargo_scope_target: "client", action: "change->cargo-scope#filter" } %>
     </div>
   <% end %>
 

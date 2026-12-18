@@ -37,7 +37,7 @@ RSpec.describe "Usuarios relacionados", type: :request do
 
   it "precarga el rol y el cliente desde el detalle" do
     get new_user_path(role: "cliente", client_id: client.id)
-    expect(response.body).to match(/<option[^>]*selected[^>]*value="#{client.id}"|<option[^>]*value="#{client.id}"[^>]*selected/)
+    expect(response.body).to match(/<input[^>]*name="user\[client_id\]"[^>]*value="#{client.id}"|<input[^>]*value="#{client.id}"[^>]*name="user\[client_id\]"/)
   end
 
   it "lista los usuarios relacionados en el detalle del cliente" do
