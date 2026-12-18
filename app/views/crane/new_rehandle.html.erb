@@ -18,9 +18,9 @@
       <%= form_with url: create_crane_rehandle_path, method: :post, class: "mt-5 space-y-4" do |f| %>
         <%= f.hidden_field :container_id, value: @container.id %>
         <%= f.label :yard_slot_id, t(".destination"), class: "block text-sm font-medium text-slate-700" %>
-        <%= f.select :yard_slot_id, @destinations.map { |slot| [slot.code, slot.id] },
-              { selected: @suggested_destination.id },
-              class: "min-h-12 w-full rounded-2xl border border-slate-300 bg-white px-4 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20" %>
+        <%= render "shared/autocomplete_select", name: "yard_slot_id", id: "yard_slot_id", required: true,
+              options: @destinations.map { |slot| [slot.code, slot.id] },
+              selected: @suggested_destination.id, icon: "location_on" %>
         <%= f.button class: "flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 font-semibold text-white transition-all duration-200 ease-out hover:bg-emerald-700 active:scale-95" do %>
           <%= material_icon "task_alt" %> <%= t(".create") %>
         <% end %>

@@ -877,6 +877,11 @@ es:
     cycle_active: "Vigentes"
     cycle_closed: "Cerrados"
   shared:
+    autocomplete:
+      placeholder: "Escribe para buscar…"
+      empty: "Sin coincidencias"
+      clear: "Limpiar selección"
+      required: "Selecciona una opción de la lista"
     confirm_dialog:
       title: "Confirmar acción"
       confirm: "Confirmar"

@@ -87,8 +87,9 @@
       <%= select_tag :initial_status, options_for_select(%w[activo lleno vacio].map { |status| [ t("containers.statuses.#{status}"), status ] }, params[:initial_status]),
             include_blank: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
       <%= label_tag :initial_yard_slot_id, t("initial_inventory.yard_slot"), class: "block text-sm font-medium" %>
-      <%= select_tag :initial_yard_slot_id, options_from_collection_for_select(YardSlot.enabled.joins(:yard_block).merge(YardBlock.enabled).order(:code), :id, :code, params[:initial_yard_slot_id]),
-            include_blank: true, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
+      <%= render "shared/autocomplete_select", name: "initial_yard_slot_id", id: "initial_yard_slot_id",
+            options: YardSlot.enabled.joins(:yard_block).merge(YardBlock.enabled).order(:code).pluck(:code, :id),
+            selected: params[:initial_yard_slot_id], icon: "location_on" %>
       <%= label_tag :initial_received_on, t("initial_inventory.received_on"), class: "block text-sm font-medium" %>
       <%= date_field_tag :initial_received_on, params[:initial_received_on], max: Time.zone.today, class: "min-h-12 w-full rounded-lg border border-slate-300 px-3" %>
       <p class="text-sm text-slate-600"><%= t("initial_inventory.container_hint") %></p>
