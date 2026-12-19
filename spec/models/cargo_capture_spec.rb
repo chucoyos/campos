@@ -116,6 +116,34 @@ RSpec.describe "Cargo capture models", type: :model do
       expect(build(:cargo_item, cargo_packaging: box, quantity: 5, weight_kg: nil, origin_identifier: "ID-123")).to be_valid
     end
 
+    it "rejects duplicate origin identifiers within an MBL regardless of case" do
+      master_bl = create(:master_bl)
+      first_container = create(:container, :with_master_bl, master_bl: master_bl)
+      second_container = create(:container, :with_master_bl, master_bl: master_bl)
+      first_manifest = create(:cargo_manifest, container: first_container, client: master_bl.client)
+      second_manifest = create(:cargo_manifest, container: second_container, client: master_bl.client)
+      create(:cargo_item, cargo_manifest: first_manifest, origin_identifier: "Pallet-A7")
+      duplicate = build(:cargo_item, cargo_manifest: second_manifest, origin_identifier: "pALLET-a7")
+
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors[:origin_identifier]).to be_present
+    end
+
+    it "allows the same origin identifier in different MBLs and general cargo" do
+      first_master_bl = create(:master_bl)
+      second_master_bl = create(:master_bl)
+      first_container = create(:container, :with_master_bl, master_bl: first_master_bl)
+      second_container = create(:container, :with_master_bl, master_bl: second_master_bl)
+      create(:cargo_item,
+        cargo_manifest: create(:cargo_manifest, container: first_container, client: first_master_bl.client),
+        origin_identifier: "Pallet-A7")
+
+      expect(build(:cargo_item,
+        cargo_manifest: create(:cargo_manifest, container: second_container, client: second_master_bl.client),
+        origin_identifier: "Pallet-A7")).to be_valid
+      expect(build(:cargo_item, origin_identifier: "Pallet-A7")).to be_valid
+    end
+
     it "requires weight for each pallet or roll" do
       item = build(:cargo_item, weight_kg: nil)
 

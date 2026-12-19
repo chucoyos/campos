@@ -62,6 +62,7 @@ class CargoItem < ApplicationRecord
   validates :qr_token, uniqueness: true, allow_nil: true
   validate :manifest_is_draft, unless: :location_change_only?
   validate :location_valid
+  validate :origin_identifier_unique_within_master_bl, if: :will_save_change_to_origin_identifier?
   validate :packaging_is_active, if: :new_record_or_packaging_changed?
   validate :packaging_rules
   validate :qr_available_for_packaging
@@ -133,6 +134,17 @@ class CargoItem < ApplicationRecord
 
     errors.add(:warehouse_slot, :disabled) unless warehouse_slot.enabled?
     errors.add(:slot_section, :inclusion) unless WarehouseSlot::SECTIONS.include?(slot_section)
+  end
+
+  def origin_identifier_unique_within_master_bl
+    master_bl = cargo_manifest&.container&.master_bl
+    return unless master_bl && origin_identifier.present?
+
+    manifests = CargoManifest.where(container_id: master_bl.containers.select(:id))
+    duplicates = CargoItem.where(cargo_manifest_id: manifests.select(:id))
+      .where("LOWER(origin_identifier) = ?", origin_identifier.downcase)
+    duplicates = duplicates.where.not(id: id) if persisted?
+    errors.add(:origin_identifier, :taken) if duplicates.exists?
   end
 
   def assign_qr_token

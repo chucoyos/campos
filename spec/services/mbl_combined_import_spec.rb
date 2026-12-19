@@ -58,6 +58,20 @@ RSpec.describe ContainerImporter do
     expect(master_bl.containers.count).to eq(0)
   end
 
+  it "rejects origin identifier duplicates across containers in this MBL regardless of case" do
+    result = import(
+      [ [ "MSKU1234567", 20, "DC", "Imp" ], [ "TGHU7654321", 40, "HC", "Exp" ] ],
+      [ [ "MSKU1234567", packaging.code, "Rollo", 1, 800, "Pallet-A7", "No" ],
+        [ "TGHU7654321", packaging.code, "Rollo", 1, 800, "pALLET-a7", "No" ] ]
+    )
+
+    expect(result).not_to be_success
+    expect(result.errors.join).to include("Identificador de origen")
+    expect(master_bl.containers.count).to eq(0)
+    expect(CargoManifest.count).to eq(0)
+    expect(CargoItem.count).to eq(0)
+  end
+
   it "accepts the auxiliary container list without importing it as data" do
     result = import([ [ "MSKU1234567", 20, "DC", "Imp" ] ],
       [ [ "MSKU1234567", packaging.code, "Rollo", 1, 800 ] ], available_sheet: true)
