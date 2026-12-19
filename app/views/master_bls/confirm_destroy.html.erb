@@ -1,0 +1,53 @@
+<% manifests = @deletion_review.manifests.index_by(&:container_id) %>
+<% items = @deletion_review.items.group_by(&:cargo_manifest_id) %>
+<div class="mx-auto w-full max-w-3xl">
+  <%= link_to @master_bl, class: "mb-4 inline-flex min-h-12 items-center gap-1 text-sm text-slate-600 hover:text-slate-900" do %>
+    <%= material_icon "arrow_back" %> <%= t("master_bls.deletion.back") %>
+  <% end %>
+
+  <section class="rounded-3xl border border-red-100 bg-white p-5 shadow-sm sm:p-8">
+    <h1 class="flex items-center gap-3 text-xl font-bold text-slate-900">
+      <%= material_icon "warning", classes: "text-red-700" %>
+      <%= t("master_bls.deletion.title", number: @master_bl.number) %>
+    </h1>
+    <p class="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-900"><%= t("master_bls.deletion.warning") %></p>
+    <p class="mt-4 text-sm text-slate-700">
+      <%= t("master_bls.deletion.summary", containers: @deletion_review.containers.size, manifests: @deletion_review.manifests.size,
+            items: @deletion_review.items.size, events: @deletion_review.events.size, snapshots: @deletion_review.snapshots.size,
+            attachments: @deletion_review.attachments.size) %>
+    </p>
+
+    <% if @deletion_review.containers.any? %>
+      <ul class="mt-4 divide-y divide-slate-200 rounded-2xl bg-slate-50 px-4">
+        <% @deletion_review.containers.each do |container| %>
+          <% manifest = manifests[container.id] %>
+          <li class="py-3 text-sm text-slate-700">
+            <strong><%= container.number %></strong> · <%= t("containers.statuses.#{container.status}") %> ·
+            <% if manifest %>
+              <%= t("master_bls.deletion.manifest", status: t("master_bls.deletion.manifest_status.#{manifest.status}"),
+                    count: items.fetch(manifest.id, []).size) %>
+              <%= t("master_bls.deletion.initial") if manifest.initial_inventory? %>
+            <% else %>
+              <%= t("master_bls.deletion.no_manifest") %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% if @deletion_review.blockers.any? %>
+      <div role="alert" class="mt-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
+        <p class="font-semibold"><%= t("master_bls.deletion.blocked") %></p>
+        <ul class="mt-2 list-inside list-disc">
+          <% @deletion_review.blockers.each do |blocker| %><li><%= blocker %></li><% end %>
+        </ul>
+      </div>
+    <% else %>
+      <%= button_to @master_bl, method: :delete, params: { confirmation_token: @deletion_review.token },
+            form: { data: { turbo_confirm: t("master_bls.deletion.confirm", number: @master_bl.number) } },
+            class: "mt-5 inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-red-700 px-5 font-semibold text-white transition-all duration-200 ease-out hover:bg-red-800 active:scale-95" do %>
+        <%= material_icon "delete" %> <%= t("master_bls.deletion.action") %>
+      <% end %>
+    <% end %>
+  </section>
+</div>

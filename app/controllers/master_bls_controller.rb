@@ -1,7 +1,7 @@
 class MasterBlsController < ApplicationController
   include ActiveStorage::SetCurrent
 
-  before_action :set_master_bl, only: %i[show edit update destroy template import confirm_cargo upload_document document remove_document]
+  before_action :set_master_bl, only: %i[show edit update destroy confirm_destroy template import confirm_cargo upload_document document remove_document]
 
   def index
     authorize MasterBl
@@ -46,11 +46,16 @@ class MasterBlsController < ApplicationController
     end
   end
 
+  def confirm_destroy
+    @deletion_review = MasterBlDeletion.new(master_bl: @master_bl, user: current_user).preview
+  end
+
   def destroy
-    if @master_bl.destroy
+    result = MasterBlDeletion.new(master_bl: @master_bl, user: current_user).call(token: params[:confirmation_token])
+    if result.errors.empty?
       redirect_to master_bls_path, notice: t("flash.master_bls.destroy")
     else
-      redirect_to @master_bl, alert: t("flash.master_bls.destroy_restricted")
+      redirect_to confirm_destroy_master_bl_path(@master_bl), alert: result.errors.join(" ")
     end
   end
 

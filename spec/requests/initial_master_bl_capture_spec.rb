@@ -50,16 +50,20 @@ RSpec.describe "Initial MBL capture", type: :request do
     before { sign_in admin }
 
     it "deletes an MBL without containers and its initial inventory snapshot" do
-      expect { delete master_bl_path(master_bl) }.to change(MasterBl, :count).by(-1)
+      get confirm_destroy_master_bl_path(master_bl)
+      token = Nokogiri::HTML(response.body).at_css('input[name="confirmation_token"]')["value"]
+      expect { delete master_bl_path(master_bl), params: { confirmation_token: token } }.to change(MasterBl, :count).by(-1)
         .and change(InitialInventorySnapshot, :count).by(-1)
       expect(response).to redirect_to(master_bls_path)
     end
 
-    it "does not delete an MBL or its snapshot when it has containers" do
-      create(:container, :with_master_bl, master_bl: master_bl)
-      expect { delete master_bl_path(master_bl) }.not_to change(MasterBl, :count)
+    it "does not delete an MBL or its snapshot when its container has an assignment" do
+      container = create(:container, :with_master_bl, master_bl: master_bl)
+      create(:container_assignment, container: container)
+      token = MasterBlDeletion.new(master_bl: master_bl, user: admin).preview.token
+      expect { delete master_bl_path(master_bl), params: { confirmation_token: token } }.not_to change(MasterBl, :count)
       expect(InitialInventorySnapshot.exists?(snapshot.id)).to be(true)
-      expect(flash[:alert]).to eq(I18n.t("flash.master_bls.destroy_restricted"))
+      expect(flash[:alert]).to include("asignaciones")
     end
 
     it "allows an administrator to correct and clear the historical date" do

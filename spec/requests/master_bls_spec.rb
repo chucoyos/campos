@@ -91,14 +91,17 @@ RSpec.describe "MasterBls", type: :request do
     end
 
     it "deletes a record" do
-      expect { delete master_bl_path(record) }.to change(MasterBl, :count).by(-1)
+      get confirm_destroy_master_bl_path(record)
+      token = Nokogiri::HTML(response.body).at_css('input[name="confirmation_token"]')["value"]
+      expect { delete master_bl_path(record), params: { confirmation_token: token } }.to change(MasterBl, :count).by(-1)
     end
 
-    it "does not delete an MBL that has containers" do
-      create(:container, :with_master_bl, master_bl: record)
+    it "does not delete an MBL without reviewing the deletion" do
+      container = create(:container, :with_master_bl, master_bl: record)
       expect { delete master_bl_path(record) }.not_to change(MasterBl, :count)
-      expect(response).to redirect_to(master_bl_path(record))
-      expect(flash[:alert]).to eq(I18n.t("flash.master_bls.destroy_restricted"))
+      expect(Container.exists?(container.id)).to be true
+      expect(response).to redirect_to(confirm_destroy_master_bl_path(record))
+      expect(flash[:alert]).to eq(I18n.t("master_bls.deletion.stale"))
       expect(flash[:notice]).to be_nil
     end
 

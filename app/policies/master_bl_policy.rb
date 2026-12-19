@@ -4,6 +4,7 @@ class MasterBlPolicy < ApplicationPolicy
   def create? = admin? || (client_user? && (!record.is_a?(MasterBl) || owner?))
   def update? = admin? || (owner? && record.open_for_client?)
   def destroy? = admin?
+  def confirm_destroy? = destroy?
   def template? = show?
   def document? = show?
   def import? = update?
