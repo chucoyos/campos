@@ -29,6 +29,7 @@ Rails.application.routes.draw do
     member do
       get :template
       post :import
+      patch :confirm_cargo
       patch :upload_document
       get :document
       delete :remove_document

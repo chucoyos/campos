@@ -7,6 +7,7 @@ class MasterBlPolicy < ApplicationPolicy
   def template? = show?
   def document? = show?
   def import? = update?
+  def confirm_cargo? = update?
   def upload_document? = update?
   def remove_document? = update?
 

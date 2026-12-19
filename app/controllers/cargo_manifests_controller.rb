@@ -55,7 +55,11 @@ class CargoManifestsController < ApplicationController
 
   def destroy
     authorize @cargo_manifest, :destroy?
-    if @cargo_manifest.destroy
+    destroyed = @cargo_manifest.with_lock do
+      authorize @cargo_manifest, :destroy?
+      @cargo_manifest.destroy
+    end
+    if destroyed
       redirect_to cargo_manifests_path, notice: t("flash.cargo_manifests.destroy")
     else
       redirect_to @cargo_manifest, alert: @cargo_manifest.errors.full_messages.to_sentence

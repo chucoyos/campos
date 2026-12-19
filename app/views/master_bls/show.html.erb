@@ -125,6 +125,10 @@
       </div>
     </div>
 
+    <% if @bulk_confirmation && (@bulk_confirmation[:entries].empty? || @bulk_confirmation[:entries].any? { |entry| entry.category != :confirmed }) %>
+      <%= render "cargo_confirmation", confirmation: @bulk_confirmation %>
+    <% end %>
+
     <% if policy(@master_bl).import? %>
     <p class="mb-2 text-sm text-slate-600"><%= t("master_bls.show.import_hint") %></p>
     <%= form_with url: import_master_bl_path(@master_bl), multipart: true,

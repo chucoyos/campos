@@ -1,0 +1,34 @@
+<% groups = confirmation[:entries].group_by(&:category) %>
+<% ready = groups.fetch(:ready, []) %>
+<% missing = groups.fetch(:missing, []) %>
+<% empty = groups.fetch(:empty, []) %>
+<% initial = groups.fetch(:initial, []) %>
+<section class="mb-5 rounded-2xl bg-slate-50 p-4 sm:p-5" aria-labelledby="bulk-cargo-title">
+  <h3 id="bulk-cargo-title" class="flex items-center gap-2 font-semibold text-slate-900">
+    <%= material_icon "fact_check", classes: "text-indigo-700" %>
+    <%= t("master_bls.bulk_confirmation.title") %>
+  </h3>
+  <p class="mt-2 text-sm text-slate-600"><%= t("master_bls.bulk_confirmation.hint") %></p>
+  <p class="mt-2 text-sm text-slate-700">
+    <%= t("master_bls.bulk_confirmation.counts", ready: ready.size, confirmed: groups.fetch(:confirmed, []).size, initial: initial.size) %>
+  </p>
+  <% if ready.empty? %>
+    <p class="mt-2 text-sm text-slate-600"><%= t("master_bls.bulk_confirmation.none") %></p>
+  <% end %>
+  <% if missing.any? %>
+    <p class="mt-2 text-sm text-amber-900"><%= t("master_bls.bulk_confirmation.missing_error", numbers: missing.map { |entry| entry.container.number }.join(", ")) %></p>
+  <% end %>
+  <% if empty.any? %>
+    <p class="mt-2 text-sm text-amber-900"><%= t("master_bls.bulk_confirmation.empty_error", numbers: empty.map { |entry| entry.container.number }.join(", ")) %></p>
+  <% end %>
+  <% if initial.any? %>
+    <p class="mt-2 text-sm text-amber-900"><%= t("master_bls.bulk_confirmation.initial_hint", numbers: initial.map { |entry| entry.container.number }.join(", ")) %></p>
+  <% end %>
+  <%= button_to confirm_cargo_master_bl_path(@master_bl), method: :patch,
+        params: { confirmation_token: confirmation[:token] },
+        disabled: ready.empty? || missing.any? || empty.any?,
+        form: { data: { turbo_confirm: t("master_bls.bulk_confirmation.confirm", count: ready.size) } },
+        class: "mt-4 inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-indigo-700 px-5 font-medium text-white transition-all duration-200 ease-out hover:bg-indigo-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" do %>
+    <%= material_icon "task_alt" %> <%= t("master_bls.bulk_confirmation.action") %>
+  <% end %>
+</section>

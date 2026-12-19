@@ -1,7 +1,7 @@
 class MasterBlsController < ApplicationController
   include ActiveStorage::SetCurrent
 
-  before_action :set_master_bl, only: %i[show edit update destroy template import upload_document document remove_document]
+  before_action :set_master_bl, only: %i[show edit update destroy template import confirm_cargo upload_document document remove_document]
 
   def index
     authorize MasterBl
@@ -67,6 +67,18 @@ class MasterBlsController < ApplicationController
       @import_errors = result.errors
       load_containers
       render :show, status: :unprocessable_content
+    end
+  end
+
+  def confirm_cargo
+    authorize @master_bl, :confirm_cargo?
+    result = MasterBlCargoConfirmation.new(master_bl: @master_bl, user: current_user).call(token: params[:confirmation_token])
+    if result.errors.any?
+      redirect_to @master_bl, alert: result.errors.join(" ")
+    else
+      notice = result.confirmed.positive? ? t("master_bls.bulk_confirmation.success", count: result.confirmed) : t("master_bls.bulk_confirmation.none")
+      notice += " #{t('master_bls.bulk_confirmation.excluded', numbers: result.excluded.join(', '))}" if result.excluded.any?
+      redirect_to @master_bl, notice: notice
     end
   end
 
@@ -137,6 +149,7 @@ class MasterBlsController < ApplicationController
 
   def load_containers
     @containers = @master_bl.containers.order(:number)
+    @bulk_confirmation = MasterBlCargoConfirmation.new(master_bl: @master_bl, user: current_user).preview if policy(@master_bl).confirm_cargo?
   end
 
   def set_master_bl

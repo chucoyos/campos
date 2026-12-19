@@ -1188,6 +1188,23 @@ es:
       title: "Bienvenido"
       subtitle: "Tu cuenta aún no tiene módulos disponibles."
   master_bls:
+    bulk_confirmation:
+      title: "Confirmar capturas del MBL"
+      hint: "Se confirmarán las capturas ordinarias en borrador. Después, sus mercancías quedarán bloqueadas para edición."
+      counts: "Por confirmar: %{ready} · Ya confirmadas: %{confirmed} · Inventario inicial excluido: %{initial}"
+      missing_error: "Contenedores sin captura: %{numbers}."
+      empty_error: "Capturas sin mercancías: %{numbers}."
+      initial_hint: "Inventario inicial excluido; confirma individualmente: %{numbers}."
+      action: "Confirmar capturas"
+      confirm: "Se confirmarán %{count} capturas y sus mercancías quedarán bloqueadas para edición. ¿Deseas continuar?"
+      success:
+        one: "Se confirmó 1 captura de mercancías."
+        other: "Se confirmaron %{count} capturas de mercancías."
+      none: "No hay capturas ordinarias pendientes de confirmar."
+      excluded: "Inventario inicial excluido; confirma individualmente: %{numbers}."
+      stale: "Las capturas cambiaron desde la revisión. Revisa el resumen actualizado y vuelve a intentarlo."
+      failed: "No se confirmó ninguna captura. Contenedor %{number}: %{message}"
+      concurrent: "No se confirmó ninguna captura por otra operación simultánea. Revisa el resumen y vuelve a intentarlo."
     inventory:
       availability: "Disponibilidad"
       available: "Con mercancía disponible"

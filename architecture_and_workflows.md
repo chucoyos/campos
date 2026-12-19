@@ -32,6 +32,7 @@ La aplicación **Soluciones Campos** es una plataforma web logística diseñada 
    * Personal interno genera listas de trabajo específicas para la grúa.
    * Movimiento del contenedor del patio al área de **Desycon** (Desconsolidación).
 4. **Proceso de Desconsolidación y Bodega:**
+   * Desde el detalle del MBL, administración o el cliente titular (mientras el MBL esté abierto para el cliente) puede confirmar en bloque las capturas ordinarias de sus contenedores. El resumen identifica capturas confirmadas, vacías, faltantes y de inventario inicial. Si falta alguna captura o está vacía, no se confirma ninguna. Las capturas de inventario inicial se excluyen y se confirman individualmente; si el resumen cambia, debe revisarse de nuevo. Cada confirmación conserva la auditoría individual.
    * Captura de evidencia fotográfica agrupada por etapas:
      * *Apertura*
      * *Desconsolidación*
