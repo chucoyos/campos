@@ -169,6 +169,36 @@ RSpec.describe "Containers", type: :request do
       patch container_path(record), params: { container: { size: 40 } }
       expect(record.reload.size).to eq(40)
       expect { delete container_path(record) }.to change(Container, :count).by(-1)
+      expect(flash[:notice]).to eq(I18n.t("flash.containers.destroy"))
+    end
+
+    it "reports that a container with a cargo capture cannot be deleted" do
+      create(:cargo_manifest, container: record, client: record.master_bl.client)
+
+      expect { delete container_path(record) }.not_to change(Container, :count)
+      expect(response).to redirect_to(container_path(record))
+      expect(flash[:alert]).to include("captura de mercancías")
+      expect(flash[:notice]).to be_nil
+      follow_redirect!
+      expect(response.body).to include("captura de mercancías")
+    end
+
+    it "reports dependent assignments in Spanish" do
+      create(:container_assignment, container: record)
+
+      expect { delete container_path(record) }.not_to change(Container, :count)
+      expect(flash[:alert]).to include("asignaciones")
+      expect(flash[:notice]).to be_nil
+    end
+
+    it "reports database references that prevent deletion" do
+      request = CargoDispatchRequest.create!(client: record.master_bl.client, requested_by: create(:user), destination: "Destino")
+      request.instructions.create!(criterion: "all", container: record)
+
+      expect { delete container_path(record) }.not_to change(Container, :count)
+      expect(response).to redirect_to(container_path(record))
+      expect(flash[:alert]).to eq(I18n.t("flash.containers.destroy_restricted"))
+      expect(flash[:notice]).to be_nil
     end
 
     it "lista solo contenedores vigentes por defecto y permite ver los de ciclo cerrado" do

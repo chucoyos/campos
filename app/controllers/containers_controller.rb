@@ -54,8 +54,15 @@ class ContainersController < ApplicationController
   end
 
   def destroy
-    @container.destroy
-    redirect_to containers_path, notice: t("flash.containers.destroy")
+    destroyed = Container.transaction(requires_new: true) { @container.destroy }
+    if destroyed
+      redirect_to containers_path, notice: t("flash.containers.destroy")
+    else
+      redirect_to @container, alert: @container.errors.full_messages.to_sentence
+    end
+  rescue ActiveRecord::InvalidForeignKey => error
+    Rails.logger.warn("No se pudo eliminar el contenedor #{@container.id}: #{error.message}")
+    redirect_to @container, alert: t("flash.containers.destroy_restricted")
   end
 
   def photos
