@@ -42,6 +42,7 @@ gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 gem "image_processing", "~> 2.0"
+gem "ruby-vips", "~> 2.3", require: false
 
 # Amazon S3 para Active Storage en staging y producción
 gem "aws-sdk-s3", require: false

@@ -1,5 +1,18 @@
 # README
 
+## Worker y libvips en Heroku
+
+El worker ejecuta `bin/jobs` y necesita la gema `ruby-vips` y la biblioteca nativa libvips 8.13 o posterior. El `Dockerfile` ya incluye libvips. En Heroku, verifica el stack y la versión instalada después del despliegue:
+
+```sh
+heroku stack --app NOMBRE_APP
+heroku run --app NOMBRE_APP -- bundle exec ruby -e 'require "vips"; puts Vips.version_string'
+```
+
+Los stacks Heroku-24 y Heroku-26 incluyen una versión compatible. Heroku-22 incluye libvips 8.12, que no cumple el requisito de seguridad de Active Storage; para ese stack se necesita actualizar el stack o proporcionar una versión compatible. Consulta los [paquetes de los stacks](https://devcenter.heroku.com/articles/stack-packages) antes de desplegar.
+
+Tras desplegar, verifica que `worker` esté activo y revisa sus logs. No es necesario ejecutar migraciones para agregar la gema.
+
 This README would normally document whatever steps are necessary to get the
 application up and running.
 
