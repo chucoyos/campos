@@ -13,6 +13,8 @@ Los stacks Heroku-24 y Heroku-26 incluyen una versión compatible. Heroku-22 inc
 
 Tras desplegar, verifica que `worker` esté activo y revisa sus logs. No es necesario ejecutar migraciones para agregar la gema.
 
+Solid Queue también requiere sus tablas en la base de datos. El comando de release ejecuta las migraciones, incluida la creación inicial de estas tablas. Antes de desplegar, respalda la base de datos y revisa las tareas recurrentes en `config/recurring.yml`: el worker puede ejecutarlas al iniciar.
+
 This README would normally document whatever steps are necessary to get the
 application up and running.
 
