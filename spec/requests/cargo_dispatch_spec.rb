@@ -729,16 +729,30 @@ RSpec.describe "Despacho de mercancía", type: :request do
     expect(response).not_to have_http_status(:ok)
   end
 
-  it "rejects photo uploads before exit or by non-admins and protects photo downloads" do
+  it "rejects photos before load confirmation" do
+    request_record = CargoDispatchRequest.create!(client: client, requested_by: admin, destination: "Destino")
+    instruction = request_record.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 10)
+    trip = request_record.trips.create!(origin_type: "general", transport_mode: "customer", transport_name: "Propio", created_by: admin)
+    CargoDispatchReservationService.call(trip: trip, selections: [ { cargo_item_id: item.id, instruction_id: instruction.id, quantity: 2 } ])
+    trip.prepare!
+    pass = trip.passes.create!(requested_by: admin, operator_name: "Operador", plate: "ABC123", unit_type: "caja_seca")
+    CargoDispatchOperationService.enter!(pass: pass, user: security)
+    sign_in admin
+
+    get cargo_dispatch_trip_path(trip)
+    expect(response.body).not_to include(I18n.t("cargo_dispatch.evidence.photos_title"))
+    post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ fixture_file_upload(Rails.root.join("public/icon.png"), "image/png") ] }
+    expect(trip.exit_photos).not_to be_attached
+    get exit_photos_cargo_dispatch_trip_path(trip)
+    expect(response).not_to have_http_status(:ok)
+  end
+
+  it "allows photos after load confirmation, preserves them after exit and protects access" do
     request_record = CargoDispatchRequest.create!(client: client, requested_by: admin, destination: "Destino")
     instruction = request_record.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 10)
     trip, pass = loaded_trip(request_record, instruction, 2)
     photo = -> { fixture_file_upload(Rails.root.join("public/icon.png"), "image/png") }
     sign_in admin
-    post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ photo.call ] }
-    expect(trip.exit_photos).not_to be_attached
-
-    finish_trip(pass)
     post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ fixture_file_upload(Rails.root.join("spec/fixtures/files/mbl.pdf"), "image/png") ] }
     expect(trip.exit_photos).not_to be_attached
     expect(flash[:alert]).to be_present
@@ -748,13 +762,26 @@ RSpec.describe "Despacho de mercancía", type: :request do
     post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ photo.call ] }
     expect(trip.exit_photos.reload.count).to eq(1)
     attachment = trip.exit_photos_attachments.first
+    expect(trip.events.where(event: "exit_photos_uploaded").count).to eq(1)
+
+    get cargo_dispatch_trip_path(trip)
+    expect(response.body).to include("Evidencia de carga", "Fotografías de carga y salida", "la salida aún está pendiente")
+    expect(response.body).not_to include("Salida confirmada:")
 
     sign_in client_user
     get exit_photo_cargo_dispatch_trip_path(trip, photo_id: attachment.id)
     expect(response).to have_http_status(:ok)
     expect(response.media_type).to eq("image/png")
+    post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ photo.call ] }
+    expect(trip.exit_photos.reload.count).to eq(1)
     delete exit_photo_cargo_dispatch_trip_path(trip, photo_id: attachment.id)
     expect(trip.exit_photos.reload.count).to eq(1)
+
+    finish_trip(pass)
+    get cargo_dispatch_trip_path(trip)
+    expect(response.body).to include("Evidencia de salida", "Salida confirmada:", "Fotografías de carga y salida")
+    get exit_photo_cargo_dispatch_trip_path(trip, photo_id: attachment.id)
+    expect(response).to have_http_status(:ok)
 
     sign_in create(:user, :cliente, client: create(:client))
     get exit_photo_cargo_dispatch_trip_path(trip, photo_id: attachment.id)
@@ -769,7 +796,6 @@ RSpec.describe "Despacho de mercancía", type: :request do
     request_record = CargoDispatchRequest.create!(client: client, requested_by: admin, destination: "Destino")
     instruction = request_record.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 10)
     trip, pass = loaded_trip(request_record, instruction, 2)
-    finish_trip(pass)
     blob = ActiveStorage::Blob.create_and_upload!(
       io: File.open(Rails.root.join("public/icon.png")), filename: "evidencia.png", content_type: "image/png"
     )
@@ -779,7 +805,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
 
     get cargo_dispatch_trip_path(trip)
     document = Nokogiri::HTML(response.body)
-    sections = document.css("details").select { |node| node.at_css("summary")&.text&.include?("Fotografías de salida") }
+    sections = document.css("details").select { |node| node.at_css("summary")&.text&.include?("Fotografías de carga y salida") }
     expect(sections.size).to eq(1)
     expect(sections.first["open"]).to be_nil
     expect(sections.first.text).to include("1 foto")
@@ -793,6 +819,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
     expect(gallery.at_css("turbo-frame#trip_exit_photos_#{trip.id} img[loading='lazy']")["alt"]).to eq("evidencia.png")
     expect(gallery.at_css("form[action='#{exit_photos_cargo_dispatch_trip_path(trip)}']")).to be_present
 
+    finish_trip(pass)
     sign_in client_user
     get exit_photos_cargo_dispatch_trip_path(trip)
     expect(response).to have_http_status(:ok)
@@ -807,8 +834,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
   it "validates signed uploads and removes all trip photos with an audit event per photo" do
     request_record = CargoDispatchRequest.create!(client: client, requested_by: admin, destination: "Destino")
     instruction = request_record.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 10)
-    trip, pass = loaded_trip(request_record, instruction, 2)
-    finish_trip(pass)
+    trip, = loaded_trip(request_record, instruction, 2)
     sign_in admin
     fake = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("%PDF-1.4"), filename: "fake.png", content_type: "image/png", identify: false)
     post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ fake.signed_id ] }
@@ -829,7 +855,6 @@ RSpec.describe "Despacho de mercancía", type: :request do
     request_record = CargoDispatchRequest.create!(client: client, requested_by: admin, destination: "Destino")
     instruction = request_record.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 10)
     trip, pass = loaded_trip(request_record, instruction, 2)
-    finish_trip(pass)
     sign_in admin
     post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ fixture_file_upload(Rails.root.join("public/icon.png"), "image/png") ] }
 
@@ -846,6 +871,7 @@ RSpec.describe "Despacho de mercancía", type: :request do
     get cargo_dispatch_trip_path(trip)
     expect(response.body).to include(I18n.t("containers.photos.zip.ready"))
 
+    finish_trip(pass)
     post exit_photos_cargo_dispatch_trip_path(trip), params: { photos: [ fixture_file_upload(Rails.root.join("public/icon.png"), "image/png") ] }
     expect(trip.ready_exit_photos_zip).to be_nil
     delete exit_photos_cargo_dispatch_trip_path(trip)

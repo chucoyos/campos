@@ -13,9 +13,9 @@ class CargoDispatchTripsController < ApplicationController
     authorize @trip
     @allocations = @trip.allocations.includes(cargo_item: [ :cargo_packaging, :cargo_manifest ]).order(:id)
     @allocations = @allocations.includes(cargo_item: { cargo_manifest: :container }) if @trip.origin_type == "mbl"
+    @exit_photo_count = @trip.exit_photos_attachments.count if policy(@trip).exit_photos?
     if @trip.exit_evidence_enabled? && @trip.completed?
       @exit_pass = @trip.passes.find_by!(status: "completed")
-      @exit_photo_count = @trip.exit_photos_attachments.count
       if @trip.origin_type == "mbl"
         ActiveRecord::Associations::Preloader.new(records: @allocations.map(&:cargo_item),
           associations: { cargo_manifest: { container: :master_bl } }).call

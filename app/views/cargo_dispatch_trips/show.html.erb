@@ -115,17 +115,21 @@
       <%= material_icon "picture_as_pdf" %> <%= t("cargo_dispatch.tally.download") %>
     <% end %>
   <% end %>
-  <% if @exit_pass %>
+  <% if policy(@trip).exit_photos? %>
     <section class="space-y-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-5">
-      <h2 class="flex items-center gap-2 text-xl font-semibold text-emerald-950"><%= material_icon "task_alt" %> <%= t("cargo_dispatch.evidence.title") %></h2>
-      <p class="text-sm text-emerald-900"><%= t("cargo_dispatch.evidence.exit_time", time: l(@exit_pass.completed_at.in_time_zone, format: :long)) %></p>
-      <% @allocations.select { |allocation| allocation.confirmed? && allocation.loaded_quantity.positive? }.each do |allocation| %>
-        <% item = allocation.cargo_item %>
-        <% container = @trip.origin_type == "mbl" ? item.cargo_manifest.container : nil %>
-        <div class="rounded-2xl bg-white p-3 text-sm text-slate-700">
-          <p><%= t("cargo_dispatch.evidence.item", description: item.description, packaging: item.cargo_packaging.name, quantity: t("cargo_dispatch.delivery.complete", count: allocation.loaded_quantity), part: item.origin_identifier.presence || t("cargo_dispatch.tally.unavailable")) %></p>
-          <p><%= t("cargo_dispatch.evidence.origin", mbl: container&.master_bl&.number || t("cargo_dispatch.tally.unavailable"), container: container&.number || t("cargo_dispatch.tally.unavailable")) %></p>
-        </div>
+      <h2 class="flex items-center gap-2 text-xl font-semibold text-emerald-950"><%= material_icon "task_alt" %> <%= t(@exit_pass ? "cargo_dispatch.evidence.title" : "cargo_dispatch.evidence.loading_title") %></h2>
+      <% if @exit_pass %>
+        <p class="text-sm text-emerald-900"><%= t("cargo_dispatch.evidence.exit_time", time: l(@exit_pass.completed_at.in_time_zone, format: :long)) %></p>
+        <% @allocations.select { |allocation| allocation.confirmed? && allocation.loaded_quantity.positive? }.each do |allocation| %>
+          <% item = allocation.cargo_item %>
+          <% container = @trip.origin_type == "mbl" ? item.cargo_manifest.container : nil %>
+          <div class="rounded-2xl bg-white p-3 text-sm text-slate-700">
+            <p><%= t("cargo_dispatch.evidence.item", description: item.description, packaging: item.cargo_packaging.name, quantity: t("cargo_dispatch.delivery.complete", count: allocation.loaded_quantity), part: item.origin_identifier.presence || t("cargo_dispatch.tally.unavailable")) %></p>
+            <p><%= t("cargo_dispatch.evidence.origin", mbl: container&.master_bl&.number || t("cargo_dispatch.tally.unavailable"), container: container&.number || t("cargo_dispatch.tally.unavailable")) %></p>
+          </div>
+        <% end %>
+      <% else %>
+        <p class="text-sm text-emerald-900"><%= t("cargo_dispatch.evidence.exit_pending") %></p>
       <% end %>
       <%= render "cargo_dispatch_trip_photos/section", trip: @trip, count: @exit_photo_count %>
     </section>
