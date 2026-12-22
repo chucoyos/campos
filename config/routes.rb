@@ -106,6 +106,7 @@ Rails.application.routes.draw do
     patch :cancel, on: :member
   end
   resources :cargo_dispatch_requests, only: %i[index new create show] do
+    get :mbl_options, on: :collection
     post :add_instruction, on: :member
     delete "instructions/:instruction_id", action: :remove_instruction, on: :member, as: :remove_instruction
     resources :cargo_dispatch_trips, only: %i[create]

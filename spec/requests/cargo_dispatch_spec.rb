@@ -46,14 +46,12 @@ RSpec.describe "Despacho de mercancía", type: :request do
     other_container = create(:container, :with_master_bl)
 
     get new_cargo_dispatch_request_path(client_id: client.id)
-    expect(response.body).to include("Guía rápida", "total por embalaje o peso", "cargo-dispatch-request#filterContainers")
+    expect(response.body).to include("Guía rápida", "total por embalaje o peso", "cargo-dispatch-request#changeClient")
     document = Nokogiri::HTML(response.body)
     expect(document.at_css('button[data-action="modal#open"]')).to be_present
     expect(document.at_css('dialog[aria-labelledby="quick-guide-title"]')).to be_present
-    own_option = document.at_css(%(input[value="#{own_container.id}"]))
-    other_option = document.at_css(%(input[value="#{other_container.id}"]))
-    expect(own_option["data-client-id"]).to eq(client.id.to_s)
-    expect(other_option["data-client-id"]).not_to eq(client.id.to_s)
+    expect(document.text).to include("No hay MBL con mercancía disponible")
+    expect(document.text).not_to include(own_container.number, other_container.number)
 
     expect {
       post cargo_dispatch_requests_path, params: {
@@ -65,6 +63,88 @@ RSpec.describe "Despacho de mercancía", type: :request do
       }
     }.not_to change(CargoDispatchRequest, :count)
     expect(response).to have_http_status(:unprocessable_content)
+  end
+
+  it "shows available MBLs with balances and client isolation in both request forms" do
+    slot = create(:warehouse_slot)
+    older = create(:master_bl, client: client, initial_registered_on: Date.new(2020, 1, 1))
+    low = create(:master_bl, client: client, initial_registered_on: Date.new(2021, 1, 1))
+    high = create(:master_bl, client: client, initial_registered_on: Date.new(2021, 1, 1))
+    zero = create(:master_bl, client: client)
+    other = create(:master_bl)
+    lines = [ [ older, 8 ], [ low, 2 ], [ high, 6 ], [ zero, 1 ], [ other, 3 ] ].map do |mbl, quantity|
+      container = create(:container, :with_master_bl, master_bl: mbl)
+      manifest = create(:cargo_manifest, client: mbl.client, container: container)
+      line = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: quantity, weight_kg: nil)
+      manifest.confirm_by!(admin)
+      line.store_at!(slot, "A", admin)
+      line
+    end
+    request_record = CargoDispatchRequest.create!(client: client, requested_by: client_user, destination: "Destino")
+    instruction = request_record.instructions.create!(criterion: "quantity", cargo_packaging: packaging, quantity: 20)
+    trip = request_record.trips.create!(origin_type: "mbl", created_by: admin)
+    CargoDispatchReservationService.call(trip: trip, selections: [
+      { instruction_id: instruction.id, cargo_item_id: lines[0].id, quantity: 3 },
+      { instruction_id: instruction.id, cargo_item_id: lines[3].id, quantity: 1 }
+    ])
+    sign_in client_user
+
+    [ new_cargo_dispatch_request_path, cargo_dispatch_request_path(request_record) ].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      document = Nokogiri::HTML(response.body)
+      groups = document.css('[data-cargo-dispatch-request-target="mblOption"]')
+      expect(groups.map { |group| group["data-id"].to_i }).to eq([ older.id, low.id, high.id ])
+      expect(groups.first.text).to include("5 unidades disponibles", "5 unidades sin peso registrado")
+      expect(document.text).not_to include(zero.number, other.number)
+    end
+
+    get mbl_options_cargo_dispatch_requests_path(client_id: other.client_id)
+    expect(response).to have_http_status(:not_found)
+
+    sign_in admin
+    get mbl_options_cargo_dispatch_requests_path(client_id: client.id)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include(older.number, low.number, high.number)
+    expect(response.body).not_to include(other.number, zero.number)
+  end
+
+  it "restores valid MBL and container choices when adding an invalid instruction" do
+    mbl = create(:master_bl, client: client)
+    container = create(:container, :with_master_bl, master_bl: mbl)
+    manifest = create(:cargo_manifest, client: client, container: container)
+    line = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: 2, weight_kg: nil)
+    manifest.confirm_by!(admin)
+    line.store_at!(create(:warehouse_slot), "A", admin)
+    request_record = CargoDispatchRequest.create!(client: client, requested_by: client_user, destination: "Destino")
+    sign_in client_user
+
+    post add_instruction_cargo_dispatch_request_path(request_record), params: {
+      selected_mbl_ids: [ mbl.id ],
+      instruction: { criterion: "quantity", cargo_packaging_id: packaging.id, quantity: 0, preferred_container_ids: [ container.id ] }
+    }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    document = Nokogiri::HTML(response.body)
+    expect(document.at_css(%(input[name="selected_mbl_ids[]"][value="#{mbl.id}"]))["checked"]).to be_present
+    expect(document.at_css(%(input[name="instruction[preferred_container_ids][]"][value="#{container.id}"]))["checked"]).to be_present
+    expect(document.at_css("[role=alert]")).to be_present
+  end
+
+  it "keeps different packagings with the same name separate in the MBL breakdown" do
+    mbl = create(:master_bl, client: client)
+    container = create(:container, :with_master_bl, master_bl: mbl)
+    manifest = create(:cargo_manifest, client: client, container: container)
+    other_packaging = create(:cargo_packaging, :box, code: "caja_otra", name: packaging.name)
+    first = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, quantity: 2, weight_kg: nil)
+    second = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: other_packaging, quantity: 3, weight_kg: nil)
+    manifest.confirm_by!(admin)
+    [ first, second ].each { |line| line.store_at!(create(:warehouse_slot), "A", admin) }
+    sign_in client_user
+
+    get new_cargo_dispatch_request_path
+    group = Nokogiri::HTML(response.body).at_css(%([data-id="#{mbl.id}"]))
+    expect(group.text).to include("Caja (box) · 2 unidades", "Caja (caja_otra) · 3 unidades")
   end
 
   it "separates the request summary from collapsed actions and inventory for the client and admin" do
@@ -182,6 +262,16 @@ RSpec.describe "Despacho de mercancía", type: :request do
     other_manifest.confirm_by!(admin)
     other_line.store_at!(slot, "A", admin)
     sign_in admin
+
+    get cargo_dispatch_request_path(dispatch_request)
+    mbl_options = Nokogiri::HTML(response.body).css('[data-cargo-dispatch-request-target="mblOption"]')
+    expect(mbl_options.map { |group| group["data-id"].to_i }).to eq([ mbls[0].id, mbls[3].id, mbls[2].id, mbls[1].id ])
+    expect(mbl_options.last.text).to include("5 unidades disponibles", "4 unidades sin peso registrado", "800,000 kg")
+    expect(response.body).not_to include(other_mbl.number)
+    document = Nokogiri::HTML(response.body)
+    container_id = lines[1].cargo_manifest.container_id
+    container_option = document.at_css(%(input[name="instruction[preferred_container_ids][]"][value="#{container_id}"])).parent
+    expect(container_option.text).to include("4 unidades disponibles", "4 unidades sin peso registrado")
 
     get cargo_dispatch_trip_path(trip)
     expect(response).to have_http_status(:ok)

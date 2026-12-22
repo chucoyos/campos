@@ -11,6 +11,16 @@ class CargoDispatchRequestsController < ApplicationController
     load_options(client_id: params[:client_id])
   end
 
+  def mbl_options
+    authorize CargoDispatchRequest
+    client_id = current_user.admin? ? params[:client_id] : current_user.client_id
+    raise ActiveRecord::RecordNotFound if !current_user.admin? && params[:client_id].to_s != client_id.to_s
+
+    policy_scope(Client).find(client_id) if current_user.admin? && client_id.present?
+    load_mbl_options(client_id)
+    render partial: "mbl_options", locals: { groups: @mbl_groups, containers: @containers, container_availability: @container_availability }
+  end
+
   def create
     @request = CargoDispatchRequest.new(destination: request_params[:destination], requested_by: current_user)
     @request.client_id = current_user.admin? ? request_params[:client_id] : current_user.client_id
@@ -27,17 +37,7 @@ class CargoDispatchRequestsController < ApplicationController
   def show
     @request = policy_scope(CargoDispatchRequest).find(params[:id])
     authorize @request
-    instructions = @request.instructions
-    @instructions = instructions.includes(:preferred_containers).order(:id)
-    @instructions = @instructions.includes(:container) if instructions.where.not(container_id: nil).exists?
-    @instructions = @instructions.includes(:cargo_packaging) if instructions.where(criterion: "quantity").exists?
-    @allocated_instruction_ids = CargoDispatchAllocation.where(cargo_dispatch_instruction_id: instructions.select(:id))
-      .distinct.pluck(:cargo_dispatch_instruction_id)
-    @trips = @request.trips.order(:id)
-    @containers = Container.joins(:master_bl).where(master_bls: { client_id: @request.client_id }).includes(:master_bl).order(:number)
-    @packagings = CargoPackaging.active.order(:name)
-    @carriers = Carrier.order(:name) if current_user.admin?
-    load_availability(@request.client_id)
+    load_show_options
   end
 
   def add_instruction
@@ -48,7 +48,10 @@ class CargoDispatchRequestsController < ApplicationController
     end
     redirect_to cargo_dispatch_request_path(request_record), notice: t("cargo_dispatch.flash.instruction_added")
   rescue ActiveRecord::RecordInvalid => error
-    redirect_to cargo_dispatch_request_path(request_record), alert: error.record.errors.full_messages.to_sentence
+    @request = request_record
+    @instruction_error = error.record.errors.full_messages.to_sentence
+    load_show_options
+    render :show, status: :unprocessable_content
   end
 
   def remove_instruction
@@ -73,6 +76,19 @@ class CargoDispatchRequestsController < ApplicationController
   end
 
   private
+
+  def load_show_options
+    instructions = @request.instructions
+    @instructions = instructions.includes(:preferred_containers).order(:id)
+    @instructions = @instructions.includes(:container) if instructions.where.not(container_id: nil).exists?
+    @instructions = @instructions.includes(:cargo_packaging) if instructions.where(criterion: "quantity").exists?
+    @allocated_instruction_ids = CargoDispatchAllocation.where(cargo_dispatch_instruction_id: instructions.select(:id))
+      .distinct.pluck(:cargo_dispatch_instruction_id)
+    @trips = @request.trips.order(:id)
+    @packagings = CargoPackaging.active.order(:name)
+    @carriers = Carrier.order(:name) if current_user.admin?
+    load_mbl_options(@request.client_id)
+  end
 
   def request_params
     params.require(:cargo_dispatch_request).permit(:client_id, :destination)
@@ -106,9 +122,35 @@ class CargoDispatchRequestsController < ApplicationController
   def load_options(client_id: nil)
     @clients = Client.order(:name) if current_user.admin?
     @selected_client_id = current_user.admin? ? client_id.presence : current_user.client_id
-    @containers = policy_scope(Container).joins(:master_bl).includes(:master_bl).order(:number)
     @packagings = CargoPackaging.active.order(:name)
-    load_availability(current_user.client_id) if current_user.client_member? && !current_user.admin?
+    load_mbl_options(@selected_client_id)
+  end
+
+  def load_mbl_options(client_id)
+    @availability = []
+    @mbl_groups = []
+    @containers = []
+    @container_availability = {}
+    return if client_id.blank?
+
+    load_availability(client_id)
+    rows_by_mbl = @availability.select(&:master_bl_id).group_by(&:master_bl_id)
+    @container_availability = @availability.select(&:container_id).group_by(&:container_id)
+    mbls = policy_scope(MasterBl).where(client_id: client_id, id: rows_by_mbl.keys).index_by(&:id)
+    @containers = policy_scope(Container).where(master_bl_id: mbls.keys).order(:number).to_a
+    @mbl_groups = mbls.values.map do |mbl|
+      rows = rows_by_mbl.fetch(mbl.id)
+      {
+        master_bl: mbl,
+        available: rows.sum(&:available_units),
+        packagings: rows.group_by(&:packaging_id).map do |_id, entries|
+          { name: entries.first.packaging_name, code: entries.first.packaging_code, units: entries.sum(&:available_units),
+            weight: entries.filter_map(&:known_weight).sum,
+            has_weight: entries.any? { |entry| entry.known_weight.present? },
+            unknown: entries.sum(&:unknown_weight_units) }
+        end.sort_by { |entry| [ entry[:name], entry[:code] ] }
+      }
+    end.sort_by { |group| [ group[:master_bl].registration_date, group[:available], group[:master_bl].created_at, group[:master_bl].id ] }
   end
 
   def load_availability(client_id)
@@ -121,11 +163,13 @@ class CargoDispatchRequestsController < ApplicationController
       .left_joins(cargo_manifest: { container: :master_bl })
       .joins("LEFT JOIN (#{totals.to_sql}) dispatch_totals ON dispatch_totals.cargo_item_id = cargo_items.id")
       .where(status: "stored", cargo_manifests: { client_id: client_id, status: "confirmed" })
-      .group("containers.id", "containers.number", "master_bls.number", "master_bls.created_at", "master_bls.initial_registered_on",
-        "cargo_packagings.id", "cargo_packagings.name")
+      .where("#{available} > 0")
+      .group("containers.id", "containers.number", "master_bls.id", "master_bls.number", "master_bls.created_at", "master_bls.initial_registered_on",
+        "cargo_packagings.id", "cargo_packagings.name", "cargo_packagings.code")
       .having("SUM(#{available}) > 0")
-      .select("containers.number AS container_number, master_bls.number AS master_bl_number, " \
-        "cargo_packagings.name AS packaging_name, SUM(#{available})::bigint AS available_units, " \
+      .select("containers.id AS container_id, containers.number AS container_number, master_bls.id AS master_bl_id, master_bls.number AS master_bl_number, " \
+        "cargo_packagings.id AS packaging_id, cargo_packagings.name AS packaging_name, cargo_packagings.code AS packaging_code, " \
+        "SUM(#{available})::bigint AS available_units, " \
         "SUM((#{available}) * cargo_items.weight_kg) AS known_weight, " \
         "SUM(CASE WHEN cargo_items.weight_kg IS NULL THEN #{available} ELSE 0 END)::bigint AS unknown_weight_units")
       .order(MasterBl.registration_date_expression.asc, MasterBl.arel_table[:created_at].asc,

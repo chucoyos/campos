@@ -14,19 +14,22 @@
     <%= render "cargo_dispatch_requests/guide" %>
   </div>
 
-  <%= render "availability", availability: @availability if @availability %>
-  <%= form_with model: @request, data: { controller: "cargo-dispatch-request" },
+  <%= render "availability", availability: @availability if @availability && !current_user.admin? %>
+  <%= form_with model: @request, data: { controller: "cargo-dispatch-request",
+        cargo_dispatch_request_options_url_value: mbl_options_cargo_dispatch_requests_path,
+        cargo_dispatch_request_load_error_value: t("cargo_dispatch.ui.mbl_load_error"),
+        cargo_dispatch_request_cleared_value: t("cargo_dispatch.ui.mbl_preferences_cleared") },
         class: "space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" do |f| %>
     <% if @request.errors.any? %><div role="alert" class="rounded-2xl bg-red-50 p-4 text-red-700"><%= @request.errors.full_messages.to_sentence %></div><% end %>
     <section class="space-y-3">
       <h2 class="flex items-center gap-2 text-lg font-semibold text-slate-900"><%= material_icon "assignment" %> <%= t("cargo_dispatch.ui.request_details") %></h2>
       <% if @clients %>
-        <div>
+        <div data-action="input->cargo-dispatch-request#clientInput mousedown->cargo-dispatch-request#clientInput">
           <%= f.label :client_id, Client.model_name.human, class: "mb-1 block text-sm font-medium text-slate-700" %>
           <%= render "shared/autocomplete_select", name: "cargo_dispatch_request[client_id]", id: "cargo_dispatch_request_client_id", required: true,
                 options: @clients.map { |client| [ client.name, client.id ] }, selected: @selected_client_id, icon: "business",
                 placeholder: t("cargo_dispatch.ui.choose"),
-                value_data: { cargo_dispatch_request_target: "client", action: "change->cargo-dispatch-request#filterContainers" } %>
+                value_data: { cargo_dispatch_request_target: "client", action: "change->cargo-dispatch-request#changeClient" } %>
         </div>
       <% end %>
       <div>
@@ -36,7 +39,7 @@
     </section>
     <section class="space-y-3 border-t border-slate-200 pt-5">
       <h2 class="flex items-center gap-2 text-lg font-semibold text-slate-900"><%= material_icon "inventory_2" %> <%= t("cargo_dispatch.ui.instructions") %></h2>
-      <%= render "instruction_fields", containers: @containers, packagings: @packagings %>
+      <%= render "instruction_fields", groups: @mbl_groups, containers: @containers, container_availability: @container_availability, packagings: @packagings %>
     </section>
     <%= f.button class: "flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-indigo-700 px-6 font-semibold text-white transition-all duration-200 ease-out hover:bg-indigo-800 active:scale-95 sm:w-auto" do %>
       <%= material_icon "send" %> <%= t("cargo_dispatch.ui.create_request") %>

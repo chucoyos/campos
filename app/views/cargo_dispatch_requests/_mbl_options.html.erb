@@ -1,0 +1,106 @@
+<% selected_containers = Array(params.dig(:instruction, :preferred_container_ids)).map(&:to_s) %>
+<% selected_mbls = Array(params[:selected_mbl_ids]).map(&:to_s) %>
+<% selected_mbls |= containers.select { |container| selected_containers.include?(container.id.to_s) }.map { |container| container.master_bl_id.to_s } %>
+<fieldset class="space-y-3">
+  <legend class="text-sm font-semibold"><%= t("cargo_dispatch.ui.mbl_selection") %></legend>
+  <p class="text-sm text-slate-600"><%= t("cargo_dispatch.ui.mbl_selection_hint") %></p>
+  <% if groups.any? %>
+    <div>
+      <%= label_tag "mbl_sort", t("cargo_dispatch.ui.mbl_sort"), class: "text-sm font-medium" %>
+      <%= select_tag "mbl_sort", options_for_select([[t("cargo_dispatch.ui.mbl_sort_oldest"), "oldest"], [t("cargo_dispatch.ui.mbl_sort_balance"), "balance"]]),
+            class: "min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3",
+            data: { cargo_dispatch_request_target: "sort", action: "change->cargo-dispatch-request#sortMbls" } %>
+    </div>
+    <div class="grid gap-2" data-cargo-dispatch-request-target="mblList">
+      <% groups.each do |group| %>
+        <% mbl = group[:master_bl] %>
+        <label data-cargo-dispatch-request-target="mblOption" data-date="<%= mbl.registration_date.iso8601 %>"
+               data-created="<%= mbl.created_at.to_f %>" data-id="<%= mbl.id %>" data-balance="<%= group[:available] %>"
+               class="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm transition-all duration-200 ease-out hover:bg-sky-50 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
+          <%= check_box_tag "selected_mbl_ids[]", mbl.id, selected_mbls.include?(mbl.id.to_s),
+                id: "selected_mbl_ids_#{mbl.id}",
+                class: "mt-1 h-5 w-5 rounded border-slate-400 text-sky-800",
+                data: { cargo_dispatch_request_target: "mbl", action: "change->cargo-dispatch-request#filterContainers" } %>
+          <span class="min-w-0">
+            <strong><%= mbl.number %></strong> · <%= l(mbl.registration_date) %> · <%= t("cargo_dispatch.ui.available", count: group[:available]) %>
+            <% group[:packagings].each do |packaging| %>
+              <span class="block text-xs text-slate-600">
+                <%= packaging[:name] %> (<%= packaging[:code] %>) · <%= t("cargo_dispatch.ui.available", count: packaging[:units]) %>
+                <% if packaging[:has_weight] %> · <%= t("cargo_dispatch.ui.known_weight", weight: number_with_precision(packaging[:weight], precision: 3)) %><% end %>
+                <% if packaging[:unknown].positive? %> · <%= t("cargo_dispatch.ui.unknown_weight", count: packaging[:unknown]) %><% end %>
+              </span>
+            <% end %>
+          </span>
+        </label>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="rounded-2xl bg-slate-50 p-3 text-sm text-slate-600"><%= t("cargo_dispatch.ui.no_mbl_availability") %></p>
+  <% end %>
+</fieldset>
+<fieldset class="mt-4">
+  <legend class="text-sm font-medium"><%= t("cargo_dispatch.ui.preferred_containers") %></legend>
+  <p data-cargo-dispatch-request-target="noSelection" class="mt-2 text-sm text-slate-600"><%= t("cargo_dispatch.ui.select_mbl_first") %></p>
+  <div class="mt-2 grid gap-2 sm:grid-cols-2">
+    <% containers.each do |container| %>
+      <% rows = container_availability.fetch(container.id, []) %>
+      <% inventory = rows.map { |row| { id: row.packaging_id.to_s, name: row.packaging_name, code: row.packaging_code,
+        units: row.available_units.to_s, weight: row.known_weight && (row.known_weight * 1000).to_i.to_s,
+        unknown: row.unknown_weight_units.to_s } } %>
+      <label data-cargo-dispatch-request-target="preferredContainerOption" hidden
+             class="flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-700 transition-all duration-200 ease-out hover:bg-sky-50 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
+        <%= check_box_tag "instruction[preferred_container_ids][]", container.id, selected_containers.include?(container.id.to_s),
+              id: "instruction_preferred_container_ids_#{container.id}",
+              class: "mt-1 h-5 w-5 shrink-0 rounded border-slate-400 text-sky-800",
+              data: { mbl_id: container.master_bl_id, inventory: inventory.to_json, action: "change->cargo-dispatch-request#updateSummary" } %>
+        <span class="min-w-0">
+          <span class="block truncate font-medium"><%= container.number %></span>
+          <% if rows.empty? %>
+            <span class="block text-xs text-slate-600"><%= t("cargo_dispatch.ui.container_no_availability") %></span>
+          <% else %>
+            <% rows.each do |row| %>
+              <span class="block text-xs text-slate-600">
+                <%= row.packaging_name %> (<%= row.packaging_code %>) · <%= t("cargo_dispatch.ui.available", count: row.available_units) %>
+                <% if row.known_weight.present? %> · <%= t("cargo_dispatch.ui.known_weight", weight: number_with_precision(row.known_weight, precision: 3)) %><% end %>
+                <% if row.unknown_weight_units.positive? %> · <%= t("cargo_dispatch.ui.unknown_weight", count: row.unknown_weight_units) %><% end %>
+              </span>
+            <% end %>
+          <% end %>
+        </span>
+        <%= material_icon "directions_boat", classes: "ml-auto text-sky-800" %>
+      </label>
+    <% end %>
+  </div>
+  <p class="mt-1 text-xs text-slate-500"><%= t("cargo_dispatch.ui.preferred_containers_hint") %></p>
+  <section hidden aria-labelledby="dispatch-availability-summary-title" data-cargo-dispatch-request-target="summary"
+           data-unit-one="<%= t("cargo_dispatch.ui.summary_unit_one") %>"
+           data-unit-other="<%= t("cargo_dispatch.ui.summary_unit_other") %>"
+           data-unknown-one="<%= t("cargo_dispatch.ui.summary_unknown_one") %>"
+           data-unknown-other="<%= t("cargo_dispatch.ui.summary_unknown_other") %>"
+           data-weight-label="<%= t("cargo_dispatch.ui.summary_weight") %>"
+           data-no-weight="<%= t("cargo_dispatch.ui.summary_no_weight") %>"
+           data-empty="<%= t("cargo_dispatch.ui.summary_empty") %>"
+           data-objective-below="<%= t("cargo_dispatch.ui.objective_below") %>"
+           data-objective-equal="<%= t("cargo_dispatch.ui.objective_equal") %>"
+           data-objective-above="<%= t("cargo_dispatch.ui.objective_above") %>"
+           data-objective-incomplete="<%= t("cargo_dispatch.ui.objective_incomplete") %>"
+           data-quantity-below="<%= t("cargo_dispatch.ui.quantity_objective_below") %>"
+           data-quantity-equal="<%= t("cargo_dispatch.ui.quantity_objective_equal") %>"
+           data-quantity-above="<%= t("cargo_dispatch.ui.quantity_objective_above") %>"
+           class="mt-4 overflow-hidden rounded-2xl border border-sky-200 bg-white text-sm text-slate-800 shadow-sm">
+    <div class="flex items-center gap-3 bg-sky-800 px-4 py-4 text-white sm:px-5">
+      <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-700 text-sky-100"><%= material_icon "receipt_long" %></span>
+      <h3 id="dispatch-availability-summary-title" class="text-base font-semibold leading-snug"><%= t("cargo_dispatch.ui.summary_title") %></h3>
+    </div>
+    <ul aria-live="polite" class="space-y-1 px-4 py-4 sm:px-5" data-cargo-dispatch-request-target="summaryList"></ul>
+    <div hidden role="status" aria-live="polite" data-cargo-dispatch-request-target="objectiveStatus">
+      <span aria-hidden="true" class="material-symbols-outlined !text-xl shrink-0" data-cargo-dispatch-request-target="objectiveIcon"></span>
+      <span data-cargo-dispatch-request-target="objectiveText"></span>
+    </div>
+    <p class="flex items-start gap-2 border-t border-dashed border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900 sm:px-5">
+      <%= material_icon "info", classes: "!text-base shrink-0" %>
+      <%= t("cargo_dispatch.ui.summary_hint") %>
+    </p>
+  </section>
+  <noscript><p class="text-sm text-slate-600"><%= t("cargo_dispatch.ui.mbl_requires_javascript") %></p></noscript>
+</fieldset>
