@@ -6,16 +6,24 @@
   <% end %>
   <%= render("cargo_manifests/header", title: t(".title"), description: t(".subtitle")) { header_action } %>
 
-  <% if @cargo_manifests.empty? %>
-    <p class="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-sm"><%= t(".empty") %></p>
-  <% else %>
+  <%= render "shared/filters" %>
+
+  <% if !@filter_date_error && !@filter_client_error && @cargo_manifests.empty? %>
+    <p class="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-sm"><%= t(".no_results") %></p>
+  <% elsif !@filter_date_error && !@filter_client_error %>
+    <div class="hidden grid-cols-6 gap-3 px-4 pb-2 text-xs font-medium uppercase tracking-wide text-slate-500 lg:grid" aria-hidden="true">
+      <% %w[filter_container filter_client filter_mbl created filter_status items].each do |heading| %>
+        <span><%= t(".#{heading}") %></span>
+      <% end %>
+    </div>
     <div class="space-y-3">
       <% @cargo_manifests.each do |manifest| %>
-        <%= link_to cargo_manifest_path(manifest), class: "flex min-h-16 flex-col justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-all duration-200 ease-out hover:bg-slate-50 sm:flex-row sm:items-center" do %>
-          <span class="flex items-center gap-2 font-medium text-slate-900"><span class="text-sky-800"><%= manifest_icon(manifest) %></span> <%= manifest.container&.number || t(".general_cargo") %></span>
-          <%= imo_badge(manifest) %>
-          <span class="text-sm text-slate-600"><%= manifest.client.name %></span>
-          <span class="text-sm text-slate-500"><%= t("cargo_manifests.statuses.#{manifest.status}") %></span>
+        <%= link_to cargo_manifest_path(manifest), class: "grid min-h-16 grid-cols-1 items-center gap-2 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-all duration-200 ease-out hover:bg-slate-50 lg:grid-cols-6 lg:gap-3" do %>
+          <span class="flex min-w-0 flex-wrap items-center gap-2 break-words font-medium text-slate-900"><span class="sr-only"><%= t(".filter_container") %>:</span><span class="text-sky-800"><%= manifest_icon(manifest) %></span> <%= manifest.container&.number || t(".general_cargo") %> <%= imo_badge(manifest) %></span>
+          <span class="min-w-0 break-words text-sm text-slate-600"><span class="lg:sr-only"><%= t(".filter_client") %>: </span><%= manifest.client.name %></span>
+          <span class="min-w-0 break-words text-sm text-slate-600"><span class="lg:sr-only"><%= t(".filter_mbl") %>: </span><%= manifest.container&.master_bl&.number || "—" %></span>
+          <span class="text-sm text-slate-600"><span class="lg:sr-only"><%= t(".created") %>: </span><%= l(manifest.created_at.to_date) %></span>
+          <span class="text-sm text-slate-500"><span class="lg:sr-only"><%= t(".filter_status") %>: </span><%= t("cargo_manifests.statuses.#{manifest.status}") %></span>
           <span class="text-sm text-indigo-600"><%= t(".item_count", count: manifest.items_count) %></span>
         <% end %>
       <% end %>

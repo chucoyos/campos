@@ -13,8 +13,14 @@ module ApplicationHelper
 
   # Ruta del listado sin el filtro indicado; solo conserva filtros conocidos y per_page.
   def filter_removal_path(removed_name)
-    allowed = filter_fields.map { |field| field[:name] }
-    kept = allowed.without(removed_name).filter_map { |name| [ name, params[name].to_s ] if params[name].present? }.to_h
+    kept = filter_fields.filter_map do |field|
+      name = field[:name]
+      if field[:allow_blank]
+        [ name, name == removed_name ? "" : params.fetch(name, field[:default]).to_s ]
+      elsif name != removed_name && params[name].present?
+        [ name, params[name].to_s ]
+      end
+    end.to_h
     kept["per_page"] = per_page.to_s if params[:per_page].present?
     url_for(kept.merge(only_path: true))
   end

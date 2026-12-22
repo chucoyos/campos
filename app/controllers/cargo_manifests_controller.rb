@@ -5,7 +5,12 @@ class CargoManifestsController < ApplicationController
 
   def index
     authorize CargoManifest
-    @pagy, @cargo_manifests = paginate(policy_scope(CargoManifest).with_items_count.includes(:client, :container).order(created_at: :desc))
+    scope = policy_scope(CargoManifest).with_items_count
+      .left_joins(:client, container: :master_bl).includes(:client, container: :master_bl)
+    valid_dates = valid_filter_dates?
+    valid_client = valid_filter_client?
+    scope = valid_dates && valid_client ? apply_filters(scope) : scope.none
+    @pagy, @cargo_manifests = paginate(scope.order(cargo_manifests: { created_at: :desc }))
   end
 
   def show
@@ -122,6 +127,67 @@ class CargoManifestsController < ApplicationController
   end
 
   private
+
+  def filter_fields
+    today = @filter_today ||= Date.current
+    [
+      { name: "container", type: :text, label: t("cargo_manifests.index.filter_container"),
+        apply: ->(scope, value) { scope.where("containers.number ILIKE ?", like(value)) } },
+      { name: "client_id", type: :autocomplete, label: t("cargo_manifests.index.filter_client"),
+        options: filter_clients, apply: ->(scope, value) { scope.where(cargo_manifests: { client_id: value }) } },
+      { name: "mbl", type: :text, label: t("filters.master_bl"),
+        apply: ->(scope, value) { scope.where("master_bls.number ILIKE ?", like(value)) } },
+      { name: "status", type: :select, label: t("cargo_manifests.index.filter_status"),
+        options: %w[draft confirmed].map { |value| [ t("cargo_manifests.statuses.#{value}"), value ] },
+        apply: ->(scope, value) { scope.where(cargo_manifests: { status: value }) } },
+      { name: "from_date", type: :date, label: t("cargo_manifests.index.filter_from"),
+        default: today.prev_month(3).iso8601, show_default: true, allow_blank: true,
+        apply: ->(scope, value) { scope.where("cargo_manifests.created_at >= ?", Date.iso8601(value).in_time_zone.beginning_of_day) } },
+      { name: "to_date", type: :date, label: t("cargo_manifests.index.filter_to"),
+        default: today.iso8601, show_default: true, allow_blank: true,
+        apply: ->(scope, value) { scope.where("cargo_manifests.created_at < ?", (Date.iso8601(value) + 1).in_time_zone.beginning_of_day) } },
+      { name: "origin", type: :select, label: t("cargo_manifests.index.filter_origin"),
+        options: [ [ t("cargo_manifests.index.container_cargo"), "container" ], [ t("cargo_manifests.index.general_cargo"), "general" ] ],
+        apply: ->(scope, value) { value == "container" ? scope.where.not(cargo_manifests: { container_id: nil }) : scope.where(cargo_manifests: { container_id: nil }) } },
+      { name: "imo", type: :select, label: t("cargo_manifests.index.filter_imo"),
+        options: [ [ t("cargo_manifests.index.imo_yes"), "yes" ], [ t("cargo_manifests.index.imo_no"), "no" ] ],
+        apply: ->(scope, value) {
+          imo = value == "yes"
+          scope.where("(cargo_manifests.container_id IS NOT NULL AND containers.imo = ?) OR " \
+            "(cargo_manifests.container_id IS NULL AND cargo_manifests.general_imo = ?)", imo, imo)
+        } }
+    ]
+  end
+
+  def valid_filter_dates?
+    dates = filter_fields.select { |field| field[:type] == :date }.map do |field|
+      value = filter_value(field)
+      next if value.blank?
+
+      raise Date::Error unless value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+      Date.iso8601(value)
+    end
+    raise Date::Error if dates.all? && dates.first > dates.last
+
+    true
+  rescue Date::Error
+    @filter_date_error = true
+    flash.now[:alert] = t("cargo_manifests.index.invalid_date")
+    false
+  end
+
+  def filter_clients
+    @filter_clients ||= Client.where(id: policy_scope(CargoManifest).select(:client_id)).order(:name, :id).pluck(:name, :id)
+  end
+
+  def valid_filter_client?
+    value = params[:client_id].to_s.strip
+    return true if value.blank? || filter_clients.any? { |_name, id| id.to_s == value }
+
+    @filter_client_error = true
+    flash.now[:alert] = t("cargo_manifests.index.invalid_client")
+    false
+  end
 
   def set_cargo_manifest
     @cargo_manifest = policy_scope(CargoManifest).find(params[:id])

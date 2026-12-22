@@ -51,9 +51,13 @@ class ApplicationController < ActionController::Base
     filter_fields.filter_map do |field|
       value = filter_value(field)
       next unless value
-      next if value == field[:default]
+      next if value == field[:default] && !field[:show_default]
 
-      display = field[:type] == :select ? field[:options].find { |_label, option| option.to_s == value }.first : value
+      display = if %i[select autocomplete].include?(field[:type])
+        field[:options].find { |_label, option| option.to_s == value }&.first || value
+      else
+        value
+      end
       { name: field[:name], label: field[:label], value: display }
     end
   end

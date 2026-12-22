@@ -183,6 +183,8 @@ RSpec.describe "Cargo capture", type: :request do
   end
 
   describe "index" do
+    include ActiveSupport::Testing::TimeHelpers
+
     before { sign_in create(:user, :admin) }
 
     it "shows the line count per record without N+1 queries" do
@@ -193,6 +195,169 @@ RSpec.describe "Cargo capture", type: :request do
 
       expect(response.body).to include("2 mercancías")
       expect(response.body).to include("0 mercancías")
+    end
+
+    it "defaults to three calendar months and displays the effective dates, MBL and creation date" do
+      travel_to Time.zone.local(2026, 3, 31, 12) do
+        mbl = create(:master_bl, client: client, number: "MBL-FECHA")
+        container = create(:container, :with_master_bl, master_bl: mbl)
+        included = create(:cargo_manifest, client: client, container: container, created_at: Time.zone.local(2025, 12, 31))
+        old = create(:cargo_manifest, client: client, created_at: Time.zone.local(2025, 12, 30, 23, 59, 59))
+        future = create(:cargo_manifest, client: client, created_at: Time.zone.local(2026, 4, 1))
+
+        get cargo_manifests_path
+
+        expect(response.body).to include(cargo_manifest_path(included), "MBL-FECHA", "31/12/2025")
+        expect(response.body).not_to include(cargo_manifest_path(old), cargo_manifest_path(future))
+        filters = Nokogiri::HTML(response.body).at_css('[data-testid="applied-filters"]')
+        expect(filters.text).to include("2025-12-31", "2026-03-31")
+      end
+      travel_to Time.zone.local(2026, 5, 31, 12) do
+        get cargo_manifests_path
+        expect(Nokogiri::HTML(response.body).at_css("#from_date")["value"]).to eq("2026-02-28")
+      end
+    end
+
+    it "combines partial text, status, origin and dynamic IMO filters without excluding general cargo" do
+      mbl = create(:master_bl, client: client, number: "MBL-ALFA")
+      container = create(:container, :with_master_bl, master_bl: mbl, imo: true)
+      selected = create(:cargo_manifest, client: client, container: container, status: "confirmed")
+      general = create(:cargo_manifest, client: client, general_imo: true)
+      other = create(:cargo_manifest, client: create(:client, name: "Otro cliente"))
+
+      get cargo_manifests_path, params: {
+        container: container.number.downcase[0, 7], client_id: client.id, mbl: "alfa",
+        status: "confirmed", origin: "container", imo: "yes"
+      }
+      expect(response.body).to include(cargo_manifest_path(selected))
+      expect(response.body).not_to include(cargo_manifest_path(general), cargo_manifest_path(other))
+
+      get cargo_manifests_path, params: { origin: "general", imo: "yes" }
+      expect(response.body).to include(cargo_manifest_path(general))
+      expect(response.body).not_to include(cargo_manifest_path(selected), cargo_manifest_path(other))
+
+      container.update!(imo: false)
+      get cargo_manifests_path, params: { origin: "container", imo: "no" }
+      expect(response.body).to include(cargo_manifest_path(selected))
+      expect(response.body).not_to include(cargo_manifest_path(general))
+
+      get cargo_manifests_path, params: { mbl: "%_" }
+      expect(response.body).not_to include(cargo_manifest_path(selected))
+    end
+
+    it "filters a selected client by identity and displays column headings and the selected name" do
+      first_client = create(:client, name: "Almacén Norte")
+      second_client = create(:client, name: "Almacén Norte Especial")
+      first = create(:cargo_manifest, client: first_client)
+      second = create(:cargo_manifest, client: second_client)
+
+      get cargo_manifests_path, params: { client_id: first_client.id }
+
+      expect(response.body).to include(cargo_manifest_path(first))
+      expect(response.body).not_to include(cargo_manifest_path(second))
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("#client_id")["value"]).to eq(first_client.name)
+      expect(doc.at_css('[data-testid="applied-filters"]').text).to include(first_client.name)
+      expect(doc.at_css('[aria-hidden="true"].grid-cols-6').text).to include("Cliente", "MBL", "Fecha de creación", "Estado", "Mercancías")
+    end
+
+    it "reports an invalid client filter instead of silently showing all records" do
+      create(:cargo_manifest, client: client)
+
+      get cargo_manifests_path, params: { client_id: "invalid" }
+
+      expect(response.body).to include(I18n.t("cargo_manifests.index.invalid_client"))
+      expect(response.body).not_to include(I18n.t("cargo_manifests.index.no_results"))
+    end
+
+    it "validates the date range and includes the entire final day in the application time zone" do
+      before_range = create(:cargo_manifest, client: client, created_at: Time.zone.local(2026, 1, 1) - 1.second)
+      inside = create(:cargo_manifest, client: client, created_at: Time.zone.local(2026, 1, 2, 23, 59, 59))
+      after_range = create(:cargo_manifest, client: client, created_at: Time.zone.local(2026, 1, 3))
+
+      get cargo_manifests_path, params: { from_date: "2026-01-01", to_date: "2026-01-02" }
+      expect(response.body).to include(cargo_manifest_path(inside))
+      expect(response.body).not_to include(cargo_manifest_path(before_range), cargo_manifest_path(after_range))
+
+      [ { from_date: "2026-02-30", to_date: "" }, { from_date: "2026-02-01", to_date: "2026-01-01" } ].each do |dates|
+        get cargo_manifests_path, params: dates
+        expect(response.body).to include(I18n.t("cargo_manifests.index.invalid_date"))
+        expect(response.body).not_to include(cargo_manifest_path(inside), I18n.t("cargo_manifests.index.no_results"))
+      end
+    end
+
+    it "keeps open date limits and other filters through removal and pagination, and resets to defaults" do
+      travel_to Time.zone.local(2026, 3, 31, 12) do
+        create_list(:cargo_manifest, 12, client: client, created_at: Time.zone.local(2025, 1, 1))
+        get cargo_manifests_path, params: { from_date: "", to_date: "", client_id: client.id }
+
+        doc = Nokogiri::HTML(response.body)
+        expect(doc.at_css("#from_date")["value"]).to be_blank
+        expect(doc.at_css("#to_date")["value"]).to be_blank
+        expect(doc.at_css('[data-testid="applied-filters"]').text).to include(client.name)
+        expect(doc.at_css('a[rel="next"]')["href"]).to include("from_date=", "to_date=")
+        expect(doc.css('input[type="hidden"]').map { |input| [ input["name"], input["value"] ] })
+          .to include([ "from_date", "" ], [ "to_date", "" ])
+
+        removal = doc.at_css('[data-testid="applied-filters"] a')["href"]
+        get removal
+        expect(Nokogiri::HTML(response.body).at_css("#from_date")["value"]).to be_blank
+        expect(response.body).to include("Mostrando 1–10 de 12")
+
+        get cargo_manifests_path
+        date_removal = Nokogiri::HTML(response.body).at_css('[data-testid="applied-filters"] a')["href"]
+        get date_removal
+        doc = Nokogiri::HTML(response.body)
+        expect(doc.at_css("#from_date")["value"]).to be_blank
+        expect(doc.at_css("#to_date")["value"]).to eq("2026-03-31")
+        expect(response.body).to include("Mostrando 1–10 de 12")
+
+        get cargo_manifests_path
+        expect(response.body).not_to include("Mostrando 1–10 de 12")
+      end
+    end
+
+    it "keeps implicit default dates when navigating and changing page size" do
+      create_list(:cargo_manifest, 12, client: client)
+      get cargo_manifests_path
+      doc = Nokogiri::HTML(response.body)
+      next_link = doc.at_css('a[rel="next"]')["href"]
+      expect(next_link).to include("from_date=#{Date.current.prev_month(3).iso8601}", "to_date=#{Date.current.iso8601}")
+      fields = doc.css('input[type="hidden"]').map { |input| [ input["name"], input["value"] ] }
+      expect(fields).to include([ "from_date", Date.current.prev_month(3).iso8601 ], [ "to_date", Date.current.iso8601 ])
+      get next_link
+      expect(response.body).to include("Mostrando 11–12 de 12")
+    end
+
+    it "loads related MBLs without one query per manifest" do
+      3.times do
+        mbl = create(:master_bl, client: client)
+        create(:cargo_manifest, client: client, container: create(:container, :with_master_bl, master_bl: mbl))
+      end
+      queries = []
+      subscriber = ->(_name, _start, _finish, _id, event) {
+        queries << event[:sql] unless event[:cached] || event[:name] == "SCHEMA"
+      }
+
+      ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") { get cargo_manifests_path }
+
+      expect(response).to have_http_status(:ok)
+      expect(queries.grep(/\ASELECT .* FROM "master_bls"/i).size).to eq(1)
+    end
+
+    it "restricts filtered results to the signed-in client" do
+      own = create(:cargo_manifest, client: client)
+      other = create(:cargo_manifest, client: create(:client, name: "Empresa ajena"))
+      sign_out :user
+      sign_in create(:user, :cliente, client: client)
+
+      get cargo_manifests_path, params: { from_date: "", to_date: "", client_id: other.client_id }
+      expect(response.body).not_to include(cargo_manifest_path(other), cargo_manifest_path(own))
+      expect(response.body).to include(I18n.t("cargo_manifests.index.invalid_client"))
+      get cargo_manifests_path, params: { from_date: "", to_date: "" }
+      expect(response.body).to include(cargo_manifest_path(own))
+      expect(response.body).not_to include(cargo_manifest_path(other))
+      expect(response.body).not_to include("Empresa ajena")
     end
   end
 

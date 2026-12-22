@@ -1,6 +1,8 @@
 <% if pagy.count > per_page_options.min %>
   <% base = "flex h-12 min-w-12 items-center justify-center rounded-2xl px-3 text-sm font-medium transition-all duration-200 ease-out" %>
   <% window = ([ 1, pagy.last ] + ((pagy.page - 1)..(pagy.page + 1)).to_a).select { |n| n.between?(1, pagy.last) }.uniq.sort %>
+  <% filter_defaults = filter_fields.select { |field| field[:allow_blank] && !request.query_parameters.key?(field[:name]) }.to_h { |field| [ field[:name], field[:default] ] } %>
+  <% preserve_defaults = ->(query) { filter_defaults.each { |name, value| query[name] = value } } %>
   <nav class="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-between" aria-label="<%= t("shared.pagination.label") %>">
     <div class="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
       <p class="text-sm text-slate-500"><%= t("shared.pagination.summary", from: pagy.from, to: pagy.to, count: pagy.count) %></p>
@@ -8,6 +10,9 @@
       <%= form_with url: request.path, method: :get, class: "flex items-center gap-2", data: { controller: "per-page" } do |f| %>
         <% request.query_parameters.except("per_page", "page").each do |key, value| %>
           <%= hidden_field_tag key, value, id: nil if value.is_a?(String) %>
+        <% end %>
+        <% filter_defaults.each do |name, value| %>
+          <%= hidden_field_tag name, value, id: nil %>
         <% end %>
         <%= f.label :per_page, t("shared.pagination.per_page"), class: "text-sm text-slate-500" %>
         <%= f.select :per_page, per_page_options, { selected: per_page }, data: { action: "change->per-page#submit" },
@@ -17,7 +22,7 @@
 
     <div class="flex flex-wrap items-center justify-center gap-1">
       <% if pagy.previous %>
-        <%= link_to pagy.page_url(:previous), rel: "prev", aria: { label: t("shared.pagination.previous") }, class: "#{base} text-slate-600 hover:bg-slate-100 active:scale-95" do %>
+        <%= link_to pagy.page_url(:previous, querify: preserve_defaults), rel: "prev", aria: { label: t("shared.pagination.previous") }, class: "#{base} text-slate-600 hover:bg-slate-100 active:scale-95" do %>
           <%= material_icon "chevron_left" %>
         <% end %>
       <% else %>
@@ -31,12 +36,12 @@
         <% if number == pagy.page %>
           <span class="<%= base %> bg-indigo-600 text-white" aria-current="page"><%= number %></span>
         <% else %>
-          <%= link_to number, pagy.page_url(number), class: "#{base} text-slate-600 hover:bg-slate-100 active:scale-95" %>
+          <%= link_to number, pagy.page_url(number, querify: preserve_defaults), class: "#{base} text-slate-600 hover:bg-slate-100 active:scale-95" %>
         <% end %>
       <% end %>
 
       <% if pagy.next %>
-        <%= link_to pagy.page_url(:next), rel: "next", aria: { label: t("shared.pagination.next") }, class: "#{base} text-slate-600 hover:bg-slate-100 active:scale-95" do %>
+        <%= link_to pagy.page_url(:next, querify: preserve_defaults), rel: "next", aria: { label: t("shared.pagination.next") }, class: "#{base} text-slate-600 hover:bg-slate-100 active:scale-95" do %>
           <%= material_icon "chevron_right" %>
         <% end %>
       <% else %>
