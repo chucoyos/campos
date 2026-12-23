@@ -24,7 +24,7 @@ class CargoDispatchTripPolicy < ApplicationPolicy
   def report? = user&.admin? || user&.montacargas?
   def issue_pass? = user&.admin? || (record.transport_mode == "customer" ? customer? : carrier?)
   def tally? = show? && record.exit_evidence_enabled? && (record.loaded? || record.completed?)
-  def exit_photos? = tally?
+  def exit_photos? = show? && record.exit_evidence_enabled? && (record.in_yard? || record.loaded? || record.completed?)
   def manage_exit_photos? = user&.admin? && exit_photos?
 
   class Scope < Scope

@@ -9,8 +9,8 @@ RSpec.describe CargoDispatchTripPolicy do
   let(:request_record) { CargoDispatchRequest.create!(client: client, requested_by: owner, destination: "Destino") }
   let(:trip) { request_record.trips.build(origin_type: "general", transport_mode: "assigned", carrier: carrier, created_by: admin, exit_evidence_enabled: true) }
 
-  it "allows authorized users to view photos from load confirmation, but only administrators can manage them" do
-    %w[loaded completed].each do |status|
+  it "allows authorized users to view photos from entry, but only administrators can manage them" do
+    %w[in_yard loaded completed].each do |status|
       trip.status = status
       [ admin, owner, transport ].each { |user| expect(described_class.new(user, trip).exit_photos?).to be(true) }
       expect(described_class.new(admin, trip).manage_exit_photos?).to be(true)
@@ -19,13 +19,13 @@ RSpec.describe CargoDispatchTripPolicy do
     end
   end
 
-  it "keeps photos unavailable before confirmation and for trips without evidence enabled" do
-    %w[pending prepared in_yard cancelled].each do |status|
+  it "keeps photos unavailable before entry and for trips without evidence enabled" do
+    %w[pending prepared cancelled].each do |status|
       trip.status = status
       expect(described_class.new(admin, trip).exit_photos?).to be(false)
       expect(described_class.new(admin, trip).manage_exit_photos?).to be(false)
     end
-    trip.status = "loaded"
+    trip.status = "in_yard"
     trip.exit_evidence_enabled = false
     expect(described_class.new(admin, trip).exit_photos?).to be(false)
     expect(described_class.new(admin, trip).manage_exit_photos?).to be(false)
