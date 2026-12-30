@@ -7,6 +7,11 @@ RSpec.describe "Warehouse", type: :request do
       line.cargo_manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
     end
   end
+  let(:container_manifest) do
+    client = create(:client)
+    container = create(:container, :with_master_bl, master_bl: create(:master_bl, client: client))
+    create(:cargo_manifest, client: client, container: container)
+  end
 
   context "as a forklift operator" do
     before { sign_in create(:user, :montacargas) }
@@ -35,7 +40,11 @@ RSpec.describe "Warehouse", type: :request do
       end
 
       get warehouse_slot_path(slot)
-      expect(response.body).to include(here.description, item.location_label, second.location_label)
+      expect(response.body).to include(here.description)
+      get movable_items_warehouse_slot_path(slot), params: { kind: "other", q: "Rollo" }
+      labels = response.parsed_body.pluck("label")
+      expect(labels.join).to include(item.location_label, second.location_label)
+      expect(labels.join).not_to include(here.identifier_label)
     end
 
     it "shows only the remaining physical quantity and frees the slot when a line is fully loaded" do
@@ -116,6 +125,61 @@ RSpec.describe "Warehouse", type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(item.reload).to be_captured
+      document = Nokogiri::HTML(response.body)
+      expect(document.at_css("#cargo_item_other_value")["value"]).to eq(item.id.to_s)
+      expect(document.at_css("#cargo_item_other")["value"]).to include(item.identifier_label)
+    end
+
+    it "keeps the selected general cargo when its receipt is not ready" do
+      pending = create(:cargo_item, description: "Mercancía sin recibir")
+      pending.cargo_manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
+
+      patch store_warehouse_slot_path(slot), params: { cargo_item_id: pending.id, section: "B" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(pending.reload).to be_captured
+      document = Nokogiri::HTML(response.body)
+      expect(document.at_css("#cargo_item_other_value")["value"]).to eq(pending.id.to_s)
+      expect(document.at_css("#section_other option[selected]")["value"]).to eq("B")
+    end
+
+    it "searches confirmed container cargo and separates general cargo and relocations" do
+      manifest = container_manifest
+      container_item = create(:cargo_item, cargo_manifest: manifest, description: "Mercancía especial")
+      relocated = create(:cargo_item, cargo_manifest: manifest, description: "Mercancía reubicada")
+      draft = create(:cargo_item, description: "Mercancía borrador")
+      manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
+      relocated.store_at!(create(:warehouse_slot, number: 4), "A", nil)
+      general = item
+
+      get movable_items_warehouse_slot_path(slot), params: { kind: "container", q: "Mercancía" }
+      expect(response.parsed_body.pluck("value")).to contain_exactly(container_item.id.to_s)
+
+      get movable_items_warehouse_slot_path(slot), params: { kind: "other", q: "Mercancía" }
+      expect(response.parsed_body.pluck("value")).to contain_exactly(relocated.id.to_s)
+      expect(response.parsed_body.pluck("value")).not_to include(draft.id.to_s)
+
+      get movable_items_warehouse_slot_path(slot), params: { kind: "other", q: general.description }
+      expect(response.parsed_body.pluck("value")).to include(general.id.to_s)
+      get movable_items_warehouse_slot_path(slot), params: { kind: "container", q: "##{container_item.id}" }
+      expect(response.parsed_body.pluck("value")).to contain_exactly(container_item.id.to_s)
+      get movable_items_warehouse_slot_path(slot), params: { kind: "container", q: manifest.container.number }
+      expect(response.parsed_body.pluck("value")).to contain_exactly(container_item.id.to_s)
+      get movable_items_warehouse_slot_path(slot), params: { kind: "invalid", q: "" }
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it "searches beyond the first 200 eligible items" do
+      manifest = container_manifest
+      packaging = create(:cargo_packaging)
+      create_list(:cargo_item, 201, cargo_manifest: manifest, cargo_packaging: packaging, description: "Carga común")
+      target = create(:cargo_item, cargo_manifest: manifest, cargo_packaging: packaging, description: "Hallazgo especial")
+      manifest.update_columns(status: "confirmed", confirmed_at: Time.current)
+
+      get movable_items_warehouse_slot_path(slot), params: { kind: "container", q: "Hallazgo" }
+      expect(response.parsed_body.pluck("value")).to contain_exactly(target.id.to_s)
+      get movable_items_warehouse_slot_path(slot), params: { kind: "container", q: "Carga común" }
+      expect(response.parsed_body.length).to eq(20)
     end
 
     def warehouse_map_slot
@@ -140,6 +204,9 @@ RSpec.describe "Warehouse", type: :request do
 
     patch store_warehouse_slot_path(slot), params: { cargo_item_id: item.id, section: "A" }
     expect(item.reload).to be_captured
+
+    get movable_items_warehouse_slot_path(slot), params: { kind: "other", q: "Rollo" }
+    expect(response).not_to have_http_status(:ok)
   end
 end
 

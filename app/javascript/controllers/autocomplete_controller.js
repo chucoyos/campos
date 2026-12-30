@@ -1,10 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Selector con búsqueda: reemplaza a un <select> largo. Filtra en el cliente las opciones
-// recibidas como [{ label, value }] y guarda el valor elegido en un campo oculto.
+// Selector con búsqueda local o remota que guarda el valor elegido en un campo oculto.
 export default class extends Controller {
-  static targets = [ "input", "value", "list", "clear", "empty" ]
-  static values = { options: Array, max: { type: Number, default: 6 }, required: Boolean }
+  static targets = [ "input", "value", "list", "clear", "empty", "error", "loading" ]
+  static values = { options: Array, max: { type: Number, default: 6 }, required: Boolean, url: String }
 
   connect() {
     this.index = -1
@@ -12,6 +11,10 @@ export default class extends Controller {
     this.selected = this.optionsValue.find((option) => String(option.value) === this.valueTarget.value) || null
     this.syncInput()
     this.validate()
+  }
+
+  disconnect() {
+    this.cancelSearch()
   }
 
   open() {
@@ -46,7 +49,7 @@ export default class extends Controller {
         }
         break
       case "Escape":
-        if (isOpen) {
+        if (isOpen || this.hasUrlValue) {
           event.preventDefault()
           this.close()
           this.syncInput()
@@ -60,7 +63,10 @@ export default class extends Controller {
 
   blur() {
     // Espera al clic en una opción antes de cerrar la lista.
-    setTimeout(() => this.commitOnLeave(), 120)
+    if (this.hasUrlValue) this.cancelSearch()
+    setTimeout(() => {
+      if (document.activeElement !== this.inputTarget) this.commitOnLeave()
+    }, 120)
   }
 
   pick(event) {
@@ -91,7 +97,8 @@ export default class extends Controller {
 
   commitOnLeave() {
     if (!this.selected) {
-      const exact = this.optionsValue.find((option) => this.normalize(option.label) === this.normalize(this.inputTarget.value))
+      const options = this.hasUrlValue ? this.matches : this.optionsValue
+      const exact = options.find((option) => this.normalize(option.label) === this.normalize(this.inputTarget.value))
       if (exact) this.select(exact)
     }
     this.close()
@@ -99,6 +106,10 @@ export default class extends Controller {
   }
 
   filter(query) {
+    if (this.hasUrlValue) {
+      this.search(query)
+      return
+    }
     const term = this.normalize(query)
     const starts = []
     const contains = []
@@ -111,6 +122,56 @@ export default class extends Controller {
     this.matches = starts.concat(contains).slice(0, this.maxValue)
     this.index = this.matches.length > 0 ? 0 : -1
     this.render(term)
+  }
+
+  search(query) {
+    this.cancelSearch()
+    this.errorTarget.hidden = true
+    this.matches = []
+    this.index = -1
+    if (query.trim().length < 2) {
+      this.close()
+      return
+    }
+
+    this.listTarget.hidden = true
+    this.inputTarget.setAttribute("aria-expanded", "false")
+    this.inputTarget.removeAttribute("aria-activedescendant")
+    this.inputTarget.setAttribute("aria-busy", "true")
+    this.loadingTarget.hidden = false
+    this.searchTimer = setTimeout(async () => {
+      const request = new AbortController()
+      this.searchRequest = request
+      const url = new URL(this.urlValue, window.location.origin)
+      url.searchParams.set("q", query)
+      try {
+        const response = await fetch(url, { signal: request.signal, headers: { Accept: "application/json" } })
+        if (!response.ok || response.redirected) throw new Error(`HTTP ${response.status}`)
+        const options = await response.json()
+        if (request.signal.aborted) return
+        this.finishSearch()
+        this.matches = options.slice(0, 20)
+        this.index = this.matches.length > 0 ? 0 : -1
+        this.render(this.normalize(query))
+      } catch (error) {
+        if (request.signal.aborted || error.name === "AbortError") return
+        this.finishSearch()
+        console.error("No se pudo buscar mercancía", error)
+        this.errorTarget.textContent = this.element.dataset.autocompleteSearchError
+        this.errorTarget.hidden = false
+      }
+    }, 200)
+  }
+
+  cancelSearch() {
+    clearTimeout(this.searchTimer)
+    this.searchRequest?.abort()
+    if (this.hasLoadingTarget) this.finishSearch()
+  }
+
+  finishSearch() {
+    this.loadingTarget.hidden = true
+    this.inputTarget.removeAttribute("aria-busy")
   }
 
   render(term) {
@@ -170,6 +231,7 @@ export default class extends Controller {
   }
 
   close() {
+    if (this.hasUrlValue) this.cancelSearch()
     this.listTarget.hidden = true
     this.inputTarget.setAttribute("aria-expanded", "false")
     this.inputTarget.removeAttribute("aria-activedescendant")

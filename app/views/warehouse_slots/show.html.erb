@@ -38,21 +38,16 @@
       <% if flash.now[:alert].present? %>
         <p class="mb-3 rounded-2xl bg-red-50 p-3 text-sm text-red-800"><%= flash.now[:alert] %></p>
       <% end %>
-      <% if @movable_items.empty? %>
+      <% if !@container_items_available && !@other_items_available %>
         <p class="text-sm text-slate-500"><%= t(".nothing_to_store") %></p>
       <% else %>
-        <%= form_with url: store_warehouse_slot_path(@slot), method: :patch, class: "grid grid-cols-1 gap-4 sm:grid-cols-[1fr_8rem_auto] sm:items-end" do |form| %>
-          <div>
-            <%= form.label :cargo_item_id, t(".item"), class: "mb-1 block text-sm font-medium text-slate-700" %>
-            <%= form.select :cargo_item_id, @movable_items.map { |item| [ "#{item.cargo_manifest.container&.number || t('cargo_manifests.show.general_cargo')} · #{item.cargo_manifest.client.name} · #{item.description} (#{item.cargo_packaging.name})#{" · #{t('imo.badge')}" if item.imo?}#{" · #{item.location_label}" if item.warehouse_slot_id}", item.id ] }, {}, class: "min-h-12 w-full rounded-lg border border-slate-200 bg-white px-3" %>
+        <% if @container_items_available %>
+          <%= render "store_form", kind: "container", title: t(".container_items"), selected: (@selected_item if @selected_item&.captured? && @selected_item.cargo_manifest.container_id.present?) %>
+        <% end %>
+        <% if @other_items_available %>
+          <div class="mt-5 border-t border-slate-200 pt-5">
+            <%= render "store_form", kind: "other", title: t(".other_items"), selected: (@selected_item if @selected_item && (@selected_item.stored? || @selected_item.cargo_manifest.container_id.nil?)) %>
           </div>
-          <div>
-            <%= form.label :section, t(".section_label"), class: "mb-1 block text-sm font-medium text-slate-700" %>
-            <%= form.select :section, WarehouseSlot::SECTIONS, {}, class: "min-h-12 w-full rounded-lg border border-slate-200 bg-white px-3" %>
-          </div>
-          <%= form.button type: :submit, class: "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-sky-800 px-6 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
-            <%= material_icon "move_to_inbox" %> <%= t(".store_action") %>
-          <% end %>
         <% end %>
       <% end %>
     </section>

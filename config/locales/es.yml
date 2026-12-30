@@ -914,6 +914,8 @@ es:
       empty: "Sin coincidencias"
       clear: "Limpiar selección"
       required: "Selecciona una opción de la lista"
+      search_error: "No se pudo buscar mercancía. Inténtalo nuevamente."
+      searching: "Buscando mercancía..."
     confirm_dialog:
       title: "Confirmar acción"
       confirm: "Confirmar"
@@ -1128,6 +1130,10 @@ es:
       store_title: "Ubicar mercancía aquí"
       nothing_to_store: "No hay mercancía confirmada disponible para ubicar."
       item: "Mercancía"
+      container_items: "Mercancía pendiente en contenedores"
+      other_items: "Carga general pendiente o mercancía a reubicar"
+      search_placeholder: "Buscar mercancía"
+      search_hint: "Escribe al menos 2 caracteres del contenedor, cliente, mercancía o número de partida."
       section_label: "Subdivisión"
       store_action: "Ubicar"
   yard:

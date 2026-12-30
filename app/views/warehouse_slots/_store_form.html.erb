@@ -1,0 +1,16 @@
+<%= form_with url: store_warehouse_slot_path(@slot), method: :patch, class: "grid grid-cols-1 gap-4 sm:grid-cols-[1fr_8rem_auto] sm:items-end" do |form| %>
+  <div>
+    <%= label_tag "cargo_item_#{kind}", title, class: "mb-1 block text-sm font-medium text-slate-700" %>
+    <%= render "shared/autocomplete_select", name: "cargo_item_id", id: "cargo_item_#{kind}", required: true,
+          options: selected ? [ [ item_label(selected), selected.id ] ] : [], selected: selected&.id,
+          search_url: movable_items_warehouse_slot_path(@slot, kind: kind), placeholder: t("warehouse_slots.show.search_placeholder") %>
+  </div>
+  <p class="-mt-3 text-sm text-slate-500 sm:order-last sm:col-start-1"><%= t("warehouse_slots.show.search_hint") %></p>
+  <div>
+    <%= form.label :section, t("warehouse_slots.show.section_label"), for: "section_#{kind}", class: "mb-1 block text-sm font-medium text-slate-700" %>
+    <%= form.select :section, WarehouseSlot::SECTIONS, { selected: params[:section] }, id: "section_#{kind}", class: "min-h-12 w-full rounded-lg border border-slate-200 bg-white px-3" %>
+  </div>
+  <%= form.button type: :submit, class: "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-sky-800 px-6 font-medium text-white transition-all duration-200 ease-out hover:bg-sky-900 active:scale-95" do %>
+    <%= material_icon "move_to_inbox" %> <%= t("warehouse_slots.show.store_action") %>
+  <% end %>
+<% end %>

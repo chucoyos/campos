@@ -173,6 +173,7 @@ Rails.application.routes.draw do
   get "warehouse/labels", to: "warehouse#labels", as: :warehouse_labels
   resources :warehouse_slots, only: :show do
     patch :store, on: :member
+    get :movable_items, on: :member
   end
   get "home/index"
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html

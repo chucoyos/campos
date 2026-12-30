@@ -9,12 +9,17 @@
      data-controller="autocomplete"
      data-autocomplete-options-value="<%= items.to_json %>"
      data-autocomplete-required-value="<%= required %>"
+     <% if local_assigns[:search_url] %>
+     data-autocomplete-url-value="<%= search_url %>"
+     data-autocomplete-search-error="<%= t("shared.autocomplete.search_error") %>"
+     <% end %>
      data-autocomplete-message="<%= t("shared.autocomplete.required") %>">
   <%= hidden_field_tag name, selected.presence, id: "#{id}_value", data: { autocomplete_target: "value" }.merge(local_assigns[:value_data] || {}) %>
   <div class="relative">
     <%= material_icon icon, classes: "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" %>
     <input type="text" id="<%= id %>" value="<%= selected_label %>" autocomplete="off" spellcheck="false"
            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="<%= id %>_listbox"
+           aria-required="<%= required %>"
            placeholder="<%= local_assigns[:placeholder] || t("shared.autocomplete.placeholder") %>"
            data-autocomplete-target="input"
            data-action="focus->autocomplete#open click->autocomplete#open input->autocomplete#input keydown->autocomplete#keydown blur->autocomplete#blur"
@@ -31,4 +36,8 @@
       <%= material_icon "search_off", classes: "!text-xl" %> <%= t("shared.autocomplete.empty") %>
     </li>
   </ul>
+  <% if local_assigns[:search_url] %>
+    <p hidden role="status" class="mt-1 text-sm text-slate-500" data-autocomplete-target="loading"><%= t("shared.autocomplete.searching") %></p>
+    <p hidden role="alert" class="mt-1 text-sm text-red-700" data-autocomplete-target="error"></p>
+  <% end %>
 </div>
