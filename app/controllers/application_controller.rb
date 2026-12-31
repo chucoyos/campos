@@ -69,6 +69,23 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  def valid_filter_dates?(message:)
+    dates = filter_fields.select { |field| field[:type] == :date }.map do |field|
+      value = filter_value(field)
+      next if value.blank?
+
+      raise Date::Error unless value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+      Date.iso8601(value)
+    end
+    raise Date::Error if dates.all? && dates.first > dates.last
+
+    true
+  rescue Date::Error
+    @filter_date_error = true
+    flash.now[:alert] = message
+    false
+  end
+
   def like(value) = "%#{ActiveRecord::Base.sanitize_sql_like(value)}%"
 
   def paginate(scope)

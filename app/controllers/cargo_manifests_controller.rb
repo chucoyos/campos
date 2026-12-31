@@ -7,7 +7,7 @@ class CargoManifestsController < ApplicationController
     authorize CargoManifest
     scope = policy_scope(CargoManifest).with_items_count
       .left_joins(:client, container: :master_bl).includes(:client, container: :master_bl)
-    valid_dates = valid_filter_dates?
+    valid_dates = valid_filter_dates?(message: t("cargo_manifests.index.invalid_date"))
     valid_client = valid_filter_client?
     scope = valid_dates && valid_client ? apply_filters(scope) : scope.none
     @pagy, @cargo_manifests = paginate(scope.order(cargo_manifests: { created_at: :desc }))
@@ -157,23 +157,6 @@ class CargoManifestsController < ApplicationController
             "(cargo_manifests.container_id IS NULL AND cargo_manifests.general_imo = ?)", imo, imo)
         } }
     ]
-  end
-
-  def valid_filter_dates?
-    dates = filter_fields.select { |field| field[:type] == :date }.map do |field|
-      value = filter_value(field)
-      next if value.blank?
-
-      raise Date::Error unless value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
-      Date.iso8601(value)
-    end
-    raise Date::Error if dates.all? && dates.first > dates.last
-
-    true
-  rescue Date::Error
-    @filter_date_error = true
-    flash.now[:alert] = t("cargo_manifests.index.invalid_date")
-    false
   end
 
   def filter_clients

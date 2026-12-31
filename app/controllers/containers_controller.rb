@@ -7,7 +7,9 @@ class ContainersController < ApplicationController
 
   def index
     authorize Container
-    @pagy, @containers = paginate(apply_filters(policy_scope(Container).includes(:master_bl)).order(created_at: :desc, id: :desc))
+    scope = policy_scope(Container).includes(:master_bl)
+    scope = valid_filter_dates?(message: t("containers.index.invalid_date")) ? apply_filters(scope) : scope.none
+    @pagy, @containers = paginate(scope.order(created_at: :desc, id: :desc))
   end
 
   def show
@@ -142,6 +144,7 @@ class ContainersController < ApplicationController
   end
 
   def filter_fields
+    today = @filter_today ||= Date.current
     [
       { name: "q", type: :text, label: t("filters.number"),
         apply: ->(scope, value) { scope.where("containers.number ILIKE ?", like(value)) } },
@@ -158,7 +161,13 @@ class ContainersController < ApplicationController
         options: [ [ t("filters.cycle_active"), "active" ], [ t("filters.cycle_closed"), "closed" ] ],
         apply: ->(scope, value) { value == "closed" ? scope.where.not(closed_at: nil) : scope.active } },
       { name: "master_bl", type: :text, label: t("filters.master_bl"),
-        apply: ->(scope, value) { scope.joins(:master_bl).where("master_bls.number ILIKE ?", like(value)) } }
+        apply: ->(scope, value) { scope.joins(:master_bl).where("master_bls.number ILIKE ?", like(value)) } },
+      { name: "from_date", type: :date, label: t("containers.index.filter_from"),
+        default: today.prev_month.iso8601, show_default: true, allow_blank: true,
+        apply: ->(scope, value) { scope.where("containers.created_at >= ?", Date.iso8601(value).in_time_zone.beginning_of_day) } },
+      { name: "to_date", type: :date, label: t("containers.index.filter_to"),
+        default: today.iso8601, show_default: true, allow_blank: true,
+        apply: ->(scope, value) { scope.where("containers.created_at < ?", (Date.iso8601(value) + 1).in_time_zone.beginning_of_day) } }
     ]
   end
 

@@ -1001,6 +1001,9 @@ es:
   containers:
     index:
       new: "Nuevo contenedor"
+      filter_from: "Creación desde"
+      filter_to: "Creación hasta"
+      invalid_date: "Indica fechas válidas y verifica que la fecha inicial no sea posterior a la final."
     new:
       title: "Nuevo contenedor"
       subtitle: "Registra un contenedor."

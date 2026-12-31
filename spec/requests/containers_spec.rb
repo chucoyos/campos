@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Containers", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let!(:record) { create(:container, :with_master_bl) }
   let(:master_bl) { create(:master_bl) }
 
@@ -31,6 +33,73 @@ RSpec.describe "Containers", type: :request do
       recent = create(:container, created_at: 1.hour.ago)
       get containers_path
       expect(response.body.index(recent.number)).to be < response.body.index(old.number)
+    end
+
+    it "limita inicialmente el listado al último mes calendario completo por fecha local" do
+      travel_to Time.zone.local(2026, 3, 31, 12) do
+        before_range = create(:container, created_at: Time.zone.local(2026, 2, 28) - 1.second)
+        first = create(:container, created_at: Time.zone.local(2026, 2, 28))
+        last = create(:container, created_at: Time.zone.local(2026, 3, 31, 23, 59, 59))
+        after_range = create(:container, created_at: Time.zone.local(2026, 4, 1))
+
+        get containers_path
+
+        expect(response.body).to include(container_path(first), container_path(last))
+        expect(response.body).not_to include(container_path(before_range), container_path(after_range))
+        doc = Nokogiri::HTML(response.body)
+        expect(doc.at_css("#from_date")["value"]).to eq("2026-02-28")
+        expect(doc.at_css("#to_date")["value"]).to eq("2026-03-31")
+        expect(doc.at_css('[data-testid="applied-filters"]').text).to include("2026-02-28", "2026-03-31")
+      end
+    end
+
+    it "combina fechas personalizadas con otros filtros y restablece el rango al limpiar" do
+      travel_to Time.zone.local(2026, 3, 31, 12) do
+        old = create(:container, created_at: Time.zone.local(2026, 1, 15))
+        recent = create(:container, created_at: Time.zone.local(2026, 3, 15))
+
+        get containers_path, params: { from_date: "2026-01-01", to_date: "2026-01-31", q: old.number }
+        expect(response.body).to include(container_path(old))
+        expect(response.body).not_to include(container_path(recent))
+        clear_link = Nokogiri::HTML(response.body).at_css('a[aria-label="Limpiar filtros"]')["href"]
+
+        get clear_link
+        expect(response.body).to include(container_path(recent))
+        expect(response.body).not_to include(container_path(old))
+        expect(Nokogiri::HTML(response.body).at_css("#from_date")["value"]).to eq("2026-02-28")
+
+        removal = Nokogiri::HTML(response.body).at_css('a[aria-label="Quitar filtro Creación desde"]')["href"]
+        get removal
+        expect(response.body).to include(container_path(old), container_path(recent))
+        expect(Nokogiri::HTML(response.body).at_css("#to_date")["value"]).to eq("2026-03-31")
+
+        get containers_path, params: { from_date: "", to_date: "" }
+        expect(response.body).to include(container_path(old), container_path(recent))
+        removal = Nokogiri::HTML(response.body).at_css('a[aria-label="Limpiar filtros"]')["href"]
+        get removal
+        expect(response.body).not_to include(container_path(old))
+      end
+    end
+
+    it "rechaza fechas inválidas o invertidas sin mostrar resultados no filtrados" do
+      [ { from_date: "2026-02-30", to_date: "" }, { from_date: "2026-03-01", to_date: "2026-02-01" } ].each do |dates|
+        get containers_path, params: dates
+
+        expect(response.body).to include(I18n.t("containers.index.invalid_date"))
+        expect(response.body).not_to include(container_path(record))
+      end
+    end
+
+    it "conserva el rango inicial al paginar y al cambiar el tamaño de página" do
+      create_list(:container, 12)
+      get containers_path
+      doc = Nokogiri::HTML(response.body)
+      next_link = doc.at_css('a[rel="next"]')["href"]
+      expect(next_link).to include("from_date=#{Date.current.prev_month.iso8601}", "to_date=#{Date.current.iso8601}")
+      fields = doc.css('input[type="hidden"]').map { |input| [ input["name"], input["value"] ] }
+      expect(fields).to include([ "from_date", Date.current.prev_month.iso8601 ], [ "to_date", Date.current.iso8601 ])
+      get next_link
+      expect(response.body).to include("Mostrando 11–")
     end
 
     it "creates a record without MBL" do
@@ -234,6 +303,18 @@ RSpec.describe "Containers", type: :request do
       patch container_path(record), params: { container: { status: "lleno" } }
       expect(record.reload).to be_activo
     end
+  end
+
+  it "mantiene el alcance del cliente al consultar fechas históricas" do
+    client = create(:client)
+    owned = create(:container, client: client, created_at: 1.year.ago)
+    other = create(:container, created_at: 1.year.ago)
+    sign_in create(:user, :cliente, client: client)
+
+    get containers_path, params: { from_date: "", to_date: "" }
+
+    expect(response.body).to include(container_path(owned))
+    expect(response.body).not_to include(container_path(other))
   end
 
   it "requires login" do
