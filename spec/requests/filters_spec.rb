@@ -53,9 +53,14 @@ RSpec.describe "Filtros de listados", type: :request do
     get clients_path(q: "%")
     expect(response.body).not_to include("Cien</td>")
 
+    container = create(:container)
     get containers_path(status: "inexistente")
     expect(response).to have_http_status(:ok)
-    expect(response.body).not_to include("Filtros aplicados")
+    expect(response.body).to include(container.number)
+    filters = Nokogiri::HTML(response.body).css('[data-testid="applied-filters"] a')
+    expect(filters.map { |filter| filter["aria-label"] }).to contain_exactly(
+      "Quitar filtro Creación desde", "Quitar filtro Creación hasta"
+    )
   end
 
   it "conserva los filtros al cambiar de página y el tamaño de página" do
